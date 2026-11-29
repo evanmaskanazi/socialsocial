@@ -1,4 +1,30 @@
 <!DOCTYPE html>
+<!-- TheraSocial Version B253 (DD21) -->
+<!-- B253 (DD21): cache-bust lockstep only on this page (DD21 changes are in app.py and index.html: Personalized Insights / Week at a Glance no longer cut off, monthly e-mail report; see index.html). Every live JS ?v bumped B252 to B253; app.py _A92_ASSET_VERSION = 'B253' (plus the per-file content hash). -->
+<!-- TheraSocial Version B252 (DD20 = DD19 rev 1) -->
+<!-- B252 (DD19 rev 1): cache-bust lockstep only on this page (ROUND RESULT: GREEN (review of DD19 found only minor functional / aesthetic issues; no major or moderate defects; fixes are in app.py and index.html, marked "DD20"); see index.html). Every live JS ?v bumped B251 to B252; app.py _A92_ASSET_VERSION = 'B252' (plus the per-file content hash). -->
+<!-- TheraSocial Version B251 (DD19 = DD18 rev 1) -->
+<!-- B251 (DD18 rev 1): cache-bust lockstep only on this page (ROUND RESULT: YELLOW (review of DD18 found a small set of moderate issues, none critical; fixed in app.py and index.html, marked "DD19"); see index.html). Every live JS ?v bumped B250 to B251; app.py _A92_ASSET_VERSION = 'B251' (plus the per-file content hash). -->
+<!-- TheraSocial Version B250 (DD18) -->
+<!-- B250 (DD18): cache-bust lockstep only on this page (DD18 changes are in index.html and app.py: the new optional "Completed a check-in" trigger, the trigger authorization review, and performance items #P9-#P16; see index.html). Every live JS ?v bumped B249 to B250; app.py _A92_ASSET_VERSION = 'B250' (plus the per-file content hash). -->
+<!-- TheraSocial Version B249 (DD17 = DD16 rev 1) -->
+<!-- B249 (DD16 rev 1): cache-bust lockstep only on this page (ROUND RESULT: GREEN ✓ (review of DD16 found only minor functional / aesthetic issues; no major or moderate defects); see index.html). Every live JS ?v bumped B248 to B249; app.py _A92_ASSET_VERSION = 'B249'. -->
+<!-- TheraSocial Version B248 (DD16 = DD15 rev 1) -->
+<!-- B248 (DD15 rev 1): cache-bust lockstep only on this page (ROUND RESULT: RED 🚨 (review of DD15 found a MAJOR defect, fixed here, marked "DD16"); see index.html). Every live JS ?v bumped B247 to B248; app.py _A92_ASSET_VERSION = 'B248'. -->
+<!-- TheraSocial Version B247 (DD15) -->
+<!-- B247 (DD15): TERMINOLOGY: the daily-gift link text under the points total now reads "Choose a Personal Digital Asset with your points" (4 languages; storeLink in the B207 gift-box texts). Only that text changed: no markup, id or diary logic. CACHE-BUST: every live JS ?v bumped B246 to B247; app.py _A92_ASSET_VERSION = 'B247' (app.py DD15 also appends each file's content hash to ?v at serve time). -->
+<!-- TheraSocial Version B246 (DD14 = DD13 rev 1) -->
+<!-- B246 (DD13 rev 1): cache-bust lockstep only on this page (ROUND RESULT: GREEN; see index.html). Every live JS ?v bumped B245 to B246; app.py _A92_ASSET_VERSION = 'B246'. -->
+<!-- TheraSocial Version B245 (DD13 = DD12 rev 1) -->
+<!-- B245 (DD12 rev 1): cache-bust lockstep only on this page (ROUND RESULT: YELLOW; see index.html). Every live JS ?v bumped B244 to B245; app.py _A92_ASSET_VERSION = 'B245'. -->
+<!-- TheraSocial Version B244 (DD12) -->
+<!-- B244 (DD12): cache-bust lockstep only on this page (changes are in index.html and app.py; see index.html). Every live JS ?v bumped B243 to B244; app.py _A92_ASSET_VERSION = 'B244'. -->
+<!-- TheraSocial Version B243 (DD9 = DD8 rev 1) -->
+<!-- B243 (DD8 rev 1): cache-bust lockstep only on this page (ROUND RESULT: GREEN; see index.html). Every live JS ?v bumped B242 to B243; app.py _A92_ASSET_VERSION = 'B243'. -->
+<!-- TheraSocial Version B242 (DD8 = DD7 rev 1) -->
+<!-- B242 (DD7 rev 1): cache-bust lockstep only on this page (ROUND RESULT: GREEN; see index.html). Every live JS ?v bumped B241 to B242; app.py _A92_ASSET_VERSION = 'B242'. -->
+<!-- TheraSocial Version B241 (DD7) -->
+<!-- B241 (DD7): cache-bust lockstep only on this page (changes are in index.html and app.py; see index.html). Every live JS ?v bumped B240 to B241; app.py _A92_ASSET_VERSION = 'B241'. -->
 <!-- TheraSocial Version B240 (DD4 = DD3 rev 1) -->
 <!-- B240 (DD3 rev 1): cache-bust lockstep only on this page (ROUND RESULT: GREEN; see index.html). Every live JS ?v bumped B239 to B240; app.py _A92_ASSET_VERSION = 'B240'. -->
 <!-- TheraSocial Version B239 (DD3 = DD2 rev 1) -->
@@ -1126,10 +1152,10 @@ Storage.prototype.setItem = function(key, value) {
     </script>
 
     <!-- Load scripts -->
-    <script src="/static/js/i18n.js?v=B240"></script>
-    <script src="/static/js/e2ee.js?v=B240"></script>
-    <script src="/static/js/parameters-social.js?v=B240"></script>
-    <script src="/static/js/feed-updates.js?v=B240"></script>
+    <script src="/static/js/i18n.js?v=B253"></script>
+    <script src="/static/js/e2ee.js?v=B253"></script>
+    <script src="/static/js/parameters-social.js?v=B253"></script>
+    <script src="/static/js/feed-updates.js?v=B253"></script>
 
     <script>
         console.log('Parameters page loading...');
@@ -1772,8 +1798,8 @@ Storage.prototype.setItem = function(key, value) {
             totalPoints: { en: 'Your total: {n} points', he: 'סך הכול: {n} נקודות',
                            ar: 'مجموعك: {n} نقطة', ru: 'Всего: {n} очков' },
             // B207 (F12): where the points can be used (Dream Cards prototype at /collection).
-            storeLink: { en: 'Choose a Dream Card with your points ✨', he: 'בחרו כרטיס חלום עם הנקודות שלכם ✨',
-                         ar: 'اختاروا بطاقة أحلام بنقاطكم ✨', ru: 'Выберите карточку мечты за свои очки ✨' }
+            storeLink: { en: 'Choose a Personal Digital Asset with your points ✨', he: 'בחרו נכס דיגיטלי אישי עם הנקודות שלכם ✨',   // DD15: official name
+                         ar: 'اختاروا أصلًا رقميًا شخصيًا بنقاطكم ✨', ru: 'Выберите личный цифровой актив за свои очки ✨' }
         };
         var pick = function (map, lang) { return map[lang] || map.en; };
         var reduce = function () {

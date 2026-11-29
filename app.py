@@ -1,6 +1,171 @@
 #!/usr/bin/env python
 
 # =====================================================================
+# TheraSocial app.py - Version DD21 / B253
+# DD21: additive; every change is marked "DD21" (grep DD21).
+#   (1) PERSONALIZED INSIGHTS CUT OFF ("From the earl", ProgError.png). Cause: the upgraded insight model
+#       (_C12_AI_INSIGHT_MODEL, default claude-sonnet-5-5) uses adaptive thinking by default, and thinking tokens count
+#       toward max_tokens. The requests sent max_tokens=600 (insights) / 700 (Week at a Glance) and no thinking setting,
+#       sized for the answer only; the thinking used most of that, the answer stopped at the limit
+#       (stop_reason "max_tokens"), and _call_anthropic_api returned the partial text block without checking stop_reason.
+#       The partial text was then cleaned, shown with the AI badge and cached for 6 hours.
+#       Fix (_c12_call_insight_model + _call_anthropic_api): the upgraded model gets max_tokens + 3000 tokens of headroom
+#       for thinking and output_config.effort "low" (retried once without it if a model rejects the field); any reply
+#       that still ends with stop_reason "max_tokens" is discarded (counted as a failure), so the complete fallback
+#       answer or the computed insights are shown instead, never a cut-off one. Env: TS_AI_THINK_HEADROOM,
+#       TS_AI_INSIGHT_EFFORT ("" = do not send effort). Other AI calls are unchanged (they use Haiku 4.5, which does not
+#       think by default; a cut-off reply there is now logged).
+#   (2) MONTHLY E-MAIL REPORT (MonthError.png): POST /api/reports/email takes the same ?period=month as the Excel / PDF
+#       routes: last 30 days, the monthly title / summary labels, and a monthly subject. Without it, nothing changes.
+#       The page's new "Monthly Email Report" button uses the same e-mail prompt, checks and messages (index.html DD21).
+#   _A92_ASSET_VERSION = 'B253' (cache-bust lockstep; every live /static/js ?v B252->B253 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD20 (DD19 rev 1) / B252
+# DD20 - ROUND RESULT: GREEN ✓ (review of DD19 found only minor functional / aesthetic issues; no major or moderate
+#   defects). Fixes marked "DD20":
+#   MINOR (robustness): the check-in job now creates each watcher's alert in its own savepoint, so one failed insert can
+#     no longer roll back the other watchers' alerts from the same save.
+#   MINOR (memory): the 60 s check-triggers cache drops expired answers once it holds 500 members (it kept them until
+#     5000), and its hook returns at once for non-/api paths.
+#   Re-checked, no change needed: the older checkbox trigger form in parameters-social.js is not reachable from any page
+#     (index.html defines its own viewUserParameters, and parameters.html never opens it), so its dead GET handler (the
+#     form always opens unticked) is left as is; DD19's write fix stays as a safety net.
+#   Client-side minor fix in index.html (see its DD20 header). _A92_ASSET_VERSION = 'B252' (cache-bust lockstep; every
+#   live /static/js ?v B251->B252 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD19 (DD18 rev 1) / B251
+# DD19 - ROUND RESULT: YELLOW (review of DD18 found a small set of moderate issues, none critical; fixed, marked "DD19").
+#   MODERATE (made likelier by the DD18 trigger): POST /api/parameters/triggers/<id> (the older checkbox-style trigger
+#     form in the diary viewer) read ALL of a watcher's trigger rows for that person with scalar_one_or_none(): with two
+#     or more rows it answered 500, and with exactly one named row (e.g. the new "Completed a check-in", or an older
+#     "mood" trigger) it wrote the checkbox flags onto that row. It now only uses the checkbox-style row
+#     (parameter_name IS NULL), first match.
+#   MODERATE: the privacy keyword checks (get_alerts T42, the per-save cleanup and the startup cleanup) searched the
+#     whole alert text, so a member name containing "mood", "energy", "sleep", ... was read as that parameter: legitimate
+#     alerts (including the new check-in alerts) could be hidden or deleted, and the wrong parameter's privacy was
+#     checked. They now search the text after the name.
+#   MODERATE (pre-existing): the per-save cleanup matched alerts by name substring, so when "ann" saved, a watcher's
+#     alerts about "joann" could be deleted. It now only touches alerts whose source is the saving member (or rows
+#     without a source, as before).
+#   MINOR (DD18 #P15/#P16, index.html): see the index.html DD19 header.
+#   _A92_ASSET_VERSION = 'B251' (cache-bust lockstep; every live /static/js ?v B250->B251 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD18 / B250
+# DD18: additive; every change is marked "DD18" in place (grep DD18). Most of it is one block, "DD18 server block",
+#   just before MAIN INITIALIZATION, plus one-line hooks.
+#   (1) NEW optional trigger "Completed a check-in" (parameter_name 'checkin_done', created through the existing
+#       POST /api/triggers): when the watched member saves a diary check-in, each watcher with that trigger gets one
+#       alert per diary day ("<name> completed a diary check-in (Nov 28)") and, if email_on_alert is on, one e-mail.
+#       Only when the watcher still follows the member, is in one of the member's circles, there is no block either
+#       way, the save happened after the trigger was set (F18), and the member shares at least one value of that
+#       check-in with the watcher's circle. No values are revealed. Hook: one line in the trigger_processing job.
+#   (1) TRIGGER AUTHORIZATION REVIEW. Alert creation was already gated on circle membership and per-parameter privacy
+#       in every producer. Read / e-mail time had gaps, closed by _dd18_trigger_alert_allowed() (2 lines in get_alerts,
+#       2 in build_triggered_params_from_alerts):
+#       - MODERATE: a deleted trigger's unread alerts stayed on the page and were repeated in later consolidated
+#         e-mails (and in the catch-up e-mail sent when email_on_alert is switched on).
+#       - MODERATE: a watcher removed from all of the person's circles kept seeing earlier alerts (no-check-in alerts
+#         and "public" parameters) until the person's next save ran the cleanup.
+#       - MODERATE: the catch-up e-mail listed unread trigger alerts with no follow / circle / privacy check at all, so
+#         it could include alerts the app itself already hid (parameter since made private).
+#       - MINOR: the T42 privacy check matched parameter words anywhere in the text, so a name containing "mood"
+#         checked the wrong parameter's privacy. The DD18 check reads the parameter from the alert's own structure.
+#   (2) PERFORMANCE, server side (#P9-#P13, all in the DD18 server block; client items #P14-#P16 are in index.html):
+#       #P9 background polls are answered 503 + Retry-After when this worker's DB pool is 85% checked out (load shedding,
+#           so check-ins, messages and page loads keep the connections); #P10 indexes for the trigger / alert hot paths;
+#       #P11 GET /api/parameters/check-triggers (read-only) answered from a 60 s per-member cache; #P12 the 5-minute
+#           trigger scheduler skips a watcher whose inputs have not changed (new_alerts_only mode, full run at least
+#           hourly, never skips no-check-in triggers); #P13 quiet debug-tagged log lines in production.
+#       Kill switches (env, "0" turns off): TS_DD18_SHED, TS_DD18_CT_CACHE, TS_DD18_SCHED_SKIP, TS_DD18_QUIET_LOGS.
+#   _A92_ASSET_VERSION = 'B250' (cache-bust lockstep; every live /static/js ?v B249->B250 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD17 (DD16 rev 1) / B249
+# DD17 - ROUND RESULT: GREEN (review of DD16 found only minor functional / aesthetic issues; no major or moderate defects). Marked "DD17".
+#   MINOR (R5, HTTP correctness): the gzip copy of a /static file (DD15 #P3) carried the same strong ETag as the plain
+#     file; it is now weak (W/"..."). Werkzeug compares If-None-Match weakly, so 304 revalidation still works (tested).
+#   MINOR (R4, defensive): #P3 leaves an X-Sendfile answer alone (USE_X_SENDFILE is not enabled today).
+#   Client-side minor fixes are in index.html (see its DD17 header).
+#   _A92_ASSET_VERSION = 'B249' (cache-bust lockstep; every live /static/js ?v B248->B249 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD16 (DD15 rev 1) / B248
+# DD16 - ROUND RESULT: RED (review of DD15 found a MAJOR defect, fixed here, marked "DD16").
+#   MAJOR (client, index.html): in Hebrew / Arabic any click on a notification removed it (the X stretched across the
+#     row); fixed in index.html's DD15 block, see its DD16 header. MODERATE (client): removing with the X now syncs all
+#     four lists and both phone badges.
+#   MODERATE (server, F2): DD15 #P2 kept answering a hashed /static/js URL that did not match this instance's file with
+#     'public, max-age=604800'. During a rolling deploy the new page can name the new hash while the request reaches an
+#     instance that still has the old file, so the OLD script could be cached for a week under the NEW URL. Such a
+#     mismatch is now answered 'no-cache' (_dd15_static_cache_control). Matching hashes keep the 1-year immutable rule.
+#   _A92_ASSET_VERSION = 'B248' (cache-bust lockstep; every live /static/js ?v B247->B248 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD15 / B247
+# DD15: additive; every change is marked "DD15" in place (grep DD15). _A92_ASSET_VERSION = 'B247' (cache-bust lockstep;
+#   every live /static/js ?v B246->B247 in every template).
+#   (#1) TERMINOLOGY: the Add to Home Screen shortcut for /collection is named "Personal Digital Assets" (4 languages,
+#     _F21_SHORTCUTS). Notification click-through is client-side (index.html DD15 block); /api/alerts is unchanged.
+#   (#2) PERFORMANCE, server side ("DD15 server block" after the F21 block, plus five one-line hooks):
+#     #P1 content-hashed /static/js URLs (?v=B247.<hash>, written by the existing F21 pin hook) so a changed JS file can
+#         never be served stale from a browser or CDN cache, even if a version bump is missed;
+#     #P2 those exact URLs cached for a year as immutable (other /static files keep one week);
+#     #P3 gzip for /static text files (they were streamed uncompressed);
+#     #P4 API metrics rows written in batches instead of one INSERT + COMMIT per request;
+#     #P5 four indexes for the hot polling queries (PostgreSQL, CREATE INDEX CONCURRENTLY in background init).
+#     The client side items #P6-#P8 are in index.html (DD15 block).
+# =====================================================================
+# TheraSocial app.py - Version DD14 (DD13 rev 1) / B246
+# DD14 - ROUND RESULT: GREEN ✓ (review of DD13 found only minor / aesthetic issues; no major or moderate defects). No server
+#   logic changed. Verified this round: the monthly Excel / PDF are generated by the real report code (30 rows, monthly
+#   titles, monthly_report_* names), weekly unchanged; insights, references page and welcome gift tests pass.
+#   Client-side aesthetic fix in index.html (see its DD14 header). _A92_ASSET_VERSION = 'B246' (cache-bust lockstep;
+#   every live /static/js ?v B245->B246 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD13 (DD12 rev 1) / B245
+# DD13 - ROUND RESULT: YELLOW (review of DD12 found a small set of moderate issues, none critical; fixed, marked "DD13").
+#   MODERATE (client, index.html): failed welcome-gift requests were retried every 15 s; now they back off (see index DD13).
+#   MODERATE (AI insights facts): on 90 / 365-day ranges the facts sent to the model gave both the whole-range trend
+#     ("Period: mood rose ...") and the new latest-28 trend ("mood fell ..."), which can contradict each other and the draft.
+#     On those ranges only the recent trend is sent now (_c14_fact_lines_en). 7 / 30-day ranges are unchanged.
+#   MINOR (hardening): /api/welcome-gift turns a timezone-aware created_at into naive UTC before comparing (the column is
+#     naive today; an aware value would have raised TypeError and made every request answer "not granted").
+#   _A92_ASSET_VERSION = 'B245' (cache-bust lockstep; every live /static/js ?v B244->B245 in every template).
+# =====================================================================
+# TheraSocial app.py - Version DD12 / B244
+# DD12: additive; every change is marked "DD12" in place (grep DD12). _A92_ASSET_VERSION = 'B244' (cache-bust lockstep;
+#   every live /static/js ?v B243->B244 in every template).
+#   REVIEW (#1): Personalized Insights checked for accuracy. Fixed (one-line hooks + helper block "DD12 (#1)"):
+#     - a check-in saved after local midnight east of UTC (Israel, until 02:00/03:00) was missing from Progress and the
+#       insights until UTC caught up (+1 day slack on the upper bound of /api/parameters/progress and /api/ai/insights);
+#     - "rising in recent days" / "dipped lately" compared the halves of a 90 / 365-day range (now the latest 28
+#       check-ins above 31; 7 / 30-day ranges unchanged), and the AI facts say so too;
+#     - the ⭐ best-days line is dropped when it repeats the two areas of the 🔗 pattern line (minimalism);
+#     - CC14's weekly rhythm and the report day lookup also accept 'YYYY-MM-DD' strings (no-op for date objects).
+#     Reconfirmed, no change: private messages (every /api/messages* query is limited to the signed-in member's own
+#     conversations; drafts keyed per member and cleared at logout; ciphertext-only storage once both have keys) and
+#     the C12 strict threshold fix (save-time paths use _c12_trigger_condition_func; both scheduler paths are strict;
+#     Calm triggers are inverted correctly in index.html before they are stored).
+#   NEW (#2): public /references page (scientific sources + verified quotation from Prof. Yoav Ganzach's statement),
+#     in sitemap.xml; linked from the signed-out home page.
+#   NEW (#3): ?period=month on /api/reports/excel and /api/reports/pdf (last 30 days, monthly titles and file name).
+#   NEW (#4): POST /api/welcome-gift: 500 points once for members registered from TS_WELCOME_GIFT_SINCE (2026-11-28).
+# =====================================================================
+# TheraSocial app.py - Version DD9 (DD8 rev 1) / B243
+# DD9 - ROUND RESULT: GREEN ✓ (review of DD8 found no defects). No server logic changed. _A92_ASSET_VERSION = 'B243'
+#   (cache-bust lockstep; every live /static/js ?v B242->B243 in every template). Client-side additions are in index.html
+#   (see its DD9 header): no AI summary request while Week at a Glance is off, streak milestones, offline check-in from Home.
+# =====================================================================
+# TheraSocial app.py - Version DD8 (DD7 rev 1) / B242
+# DD8 - ROUND RESULT: GREEN ✓ (review of DD7 found only minor / aesthetic issues; no major or moderate defects).
+#   (1) Consolidated check-in e-mail: the list sits in a calm slate box (#EEF3F7, slate border and text) instead of the
+#   amber warning box, matching the DD7 non-alarming wording. Presentation only. (2) _A92_ASSET_VERSION = 'B242'
+#   (cache-bust lockstep; every live /static/js ?v B241->B242 in every template). No route, query or stored text changed.
+# =====================================================================
+# TheraSocial app.py - Version DD7 / B241
+# DD7: no route, query or stored text changed. (1) Consolidated well-being e-mail (send_consolidated_wellness_alert_email):
+#   wording only, in all 4 languages: the lines say the person's check-ins met the alert setting the member chose (no
+#   "concerning" / "מדאיגה" / "مقلقاً" / "тревожном"), "trigger alert" in the reason line became "check-in updates", and the
+#   suggestion reads as a gentle way to stay in touch. Stored alert text, duplicate checks and every parser are untouched.
+#   (2) _A92_ASSET_VERSION = 'B241' (cache-bust lockstep; every live /static/js ?v B240->B241 in every template).
+# =====================================================================
 # TheraSocial app.py - Version DD4 (DD3 rev 1) / B240
 # DD4 - ROUND RESULT: GREEN ✓ (review of DD3 found only minor client-side issues; fixed in index.html, see its DD4
 #   header). No server logic changed. _A92_ASSET_VERSION = 'B240' (cache-bust lockstep; every live /static/js ?v
@@ -2604,7 +2769,7 @@ def add_cache_headers(response):
     """Set browser cache headers - long cache for static, no cache for HTML"""
     if request.path.startswith('/static/'):
         # Cache static JS/CSS/images for 1 week (they have cache-bust versions)
-        response.headers['Cache-Control'] = 'public, max-age=604800'
+        response.headers['Cache-Control'] = _dd15_static_cache_control()  # DD15 (#P2): 1 year + immutable for content-hashed /static/js URLs, else 'public, max-age=604800' as before
     else:
         # A43 FIX: never cache HTML pages. The previous rule only matched '/' and paths
         # ending in '.html', so the CLEAN page routes — /about, /support, /parameters,
@@ -5023,13 +5188,13 @@ def send_consolidated_wellness_alert_email(watcher_id, watched_username, trigger
             'en': {
                 'subject': f'TheraSocial - Check-in Update for {watched_username}',
                 'hello': 'Hello',
-                'why_received': f'You are receiving this because you set up a trigger alert for {watched_username}.',
+                'why_received': f'You are receiving this because you chose to get check-in updates for {watched_username}.',  # DD7
                 'intro': f"Here is an update about {watched_username}'s recent activity:",
-                'param_line': '{param} has been at concerning levels for {days} consecutive days ({date_range})',  # F18 rev 2: was "low"
-                'param_line_one': '{param} was at a concerning level for 1 day ({date_range})',  # F18
-                'no_checkin_line_one': "hasn't checked in for 1 day. It may be worth checking how they are",  # F18 rev 2
-                'no_checkin_line': "hasn't checked in for {days} days. It may be worth checking how they are",
-                'recommendation': 'It may be worth reaching out to check on them.',
+                'param_line': '{param} check-ins met the alert setting you chose for {days} days in a row ({date_range})',  # DD7: factual, no alarming words (F18 rev 2 said "concerning")
+                'param_line_one': '{param} check-in met the alert setting you chose ({date_range})',  # DD7
+                'no_checkin_line_one': "hasn't added a diary check-in for 1 day. A short hello can help you stay in touch",  # DD7
+                'no_checkin_line': "hasn't added a diary check-in for {days} days. A short hello can help you stay in touch",  # DD7
+                'recommendation': 'If it feels right, a short message is a simple way to stay in touch.',  # DD7
                 'send_message': 'Send a message',
                 'view_details': 'View Details',
                 'regards': 'Best regards',
@@ -5045,13 +5210,13 @@ def send_consolidated_wellness_alert_email(watcher_id, watched_username, trigger
             'he': {
                 'subject': f'TheraSocial - עדכון צ׳ק-אין עבור {watched_username}',
                 'hello': 'שלום',
-                'why_received': f'את/ה מקבל/ת הודעה זו כי הגדרת התראת טריגר עבור {watched_username}.',
+                'why_received': f'הודעה זו נשלחה כי בחרת לקבל עדכוני צ׳ק-אין עבור {watched_username}.',  # DD7
                 'intro': f"הנה עדכון על הפעילות האחרונה של {watched_username}:",
-                'param_line': 'נרשמה רמה מדאיגה של {param} במשך {days} ימים רצופים ({date_range})',  # F18: verb agrees with every parameter
-                'param_line_one': 'נרשמה רמה מדאיגה של {param} במשך יום אחד ({date_range})',  # F18
-                'no_checkin_line_one': 'לא ביצע/ה צ׳ק-אין במשך יום אחד. כדאי לבדוק איך הם',  # F18 rev 2
-                'no_checkin_line': 'לא ביצע/ה צ׳ק-אין במשך {days} ימים. כדאי לבדוק איך הם',
-                'recommendation': 'אולי כדאי ליצור קשר כדי לבדוק את מצבם.',
+                'param_line': 'ערכי {param} תאמו את הגדרת ההתראה שבחרת במשך {days} ימים ברציפות ({date_range})',  # DD7: factual (F18 said "מדאיגה"); the verb agrees with "ערכי" for every parameter
+                'param_line_one': 'ערך {param} תאם את הגדרת ההתראה שבחרת ({date_range})',  # DD7
+                'no_checkin_line_one': 'לא הוסיף/ה צ׳ק-אין ביומן כבר יום אחד. הודעה קצרה יכולה לעזור לשמור על קשר',  # DD7
+                'no_checkin_line': 'לא הוסיף/ה צ׳ק-אין ביומן כבר {days} ימים. הודעה קצרה יכולה לעזור לשמור על קשר',  # DD7
+                'recommendation': 'אם זה מרגיש נכון, הודעה קצרה היא דרך פשוטה לשמור על קשר.',  # DD7
                 'send_message': 'שלח/י הודעה',
                 'view_details': 'צפה בפרטים',
                 'regards': 'בברכה',
@@ -5067,13 +5232,13 @@ def send_consolidated_wellness_alert_email(watcher_id, watched_username, trigger
             'ar': {
                 'subject': f'TheraSocial - تحديث تسجيل الدخول لـ {watched_username}',
                 'hello': 'مرحباً',
-                'why_received': f'تتلقى هذا الإشعار لأنك أعددت تنبيه مراقبة لـ {watched_username}.',
+                'why_received': f'تتلقى هذه الرسالة لأنك اخترت تلقي تحديثات التسجيل لـ {watched_username}.',  # DD7
                 'intro': f"إليك تحديث عن النشاط الأخير لـ {watched_username}:",
-                'param_line': 'كان مستوى {param} مقلقاً لمدة {days} أيام متتالية ({date_range})',  # F18: agrees with every parameter
-                'param_line_one': 'كان مستوى {param} مقلقاً لمدة يوم واحد ({date_range})',  # F18
-                'no_checkin_line_one': 'لم يسجل/تسجل الدخول منذ يوم واحد. قد يكون من المفيد التواصل معهم',  # F18 rev 2
-                'no_checkin_line': 'لم يسجل/تسجل الدخول منذ {days} أيام. قد يكون من المفيد التواصل معهم',
-                'recommendation': 'قد يكون من المفيد التواصل للاطمئنان عليهم.',
+                'param_line': 'كانت قيم {param} ضمن إعداد التنبيه الذي اخترته لمدة {days} أيام متتالية ({date_range})',  # DD7: factual (F18 said "مقلقاً")
+                'param_line_one': 'كانت قيمة {param} ضمن إعداد التنبيه الذي اخترته ({date_range})',  # DD7
+                'no_checkin_line_one': 'لم يُضِف/تُضِف تسجيلاً في اليوميات منذ يوم واحد. رسالة قصيرة يمكن أن تساعد على البقاء على تواصل',  # DD7
+                'no_checkin_line': 'لم يُضِف/تُضِف تسجيلاً في اليوميات منذ {days} أيام. رسالة قصيرة يمكن أن تساعد على البقاء على تواصل',  # DD7
+                'recommendation': 'إن شعرت أن ذلك مناسب، فرسالة قصيرة طريقة بسيطة للبقاء على تواصل.',  # DD7
                 'send_message': 'إرسال رسالة',
                 'view_details': 'عرض التفاصيل',
                 'regards': 'مع أطيب التحيات',
@@ -5089,13 +5254,13 @@ def send_consolidated_wellness_alert_email(watcher_id, watched_username, trigger
             'ru': {
                 'subject': f'TheraSocial - Обновление отметок {watched_username}',
                 'hello': 'Здравствуйте',
-                'why_received': f'Вы получили это уведомление, потому что настроили триггер оповещения для {watched_username}.',
+                'why_received': f'Вы получили это письмо, потому что выбрали обновления об отметках {watched_username}.',  # DD7
                 'intro': f"Вот обновление о недавней активности {watched_username}:",
-                'param_line': 'Показатель «{param}» был на тревожном уровне {days} дн. подряд ({date_range})',  # F18: agrees with every parameter
-                'param_line_one': 'Показатель «{param}» был на тревожном уровне 1 день ({date_range})',  # F18
-                'no_checkin_line_one': 'не отмечался/отмечалась 1 день. Возможно, стоит проверить, как дела',  # F18 rev 2
-                'no_checkin_line': 'не отмечался/отмечалась {days} дн. Возможно, стоит проверить, как дела',  # F18 rev 2: correct for every number
-                'recommendation': 'Возможно, стоит связаться и узнать, как дела.',
+                'param_line': 'Показатель «{param}» соответствовал заданному вами условию оповещения {days} дн. подряд ({date_range})',  # DD7: factual (F18 said "тревожном")
+                'param_line_one': 'Показатель «{param}» соответствовал заданному вами условию оповещения ({date_range})',  # DD7
+                'no_checkin_line_one': 'не добавлял(а) отметок в дневник уже 1 день. Короткое сообщение поможет оставаться на связи',  # DD7
+                'no_checkin_line': 'не добавлял(а) отметок в дневник уже {days} дн. Короткое сообщение поможет оставаться на связи',  # DD7: correct for every number
+                'recommendation': 'Если это уместно, короткое сообщение поможет оставаться на связи.',  # DD7
                 'send_message': 'Отправить сообщение',
                 'view_details': 'Подробнее',
                 'regards': 'С уважением',
@@ -5131,6 +5296,8 @@ def send_consolidated_wellness_alert_email(watcher_id, watched_username, trigger
                 # days..."); name the person, as the in-app alert already does. Escaped for HTML.
                 from markupsafe import escape as _a92_esc
                 line = str(_a92_esc(watched_username)) + ' ' + line
+            elif p_name == 'checkin_done':  # DD18 (1): "Completed a check-in" trigger
+                line = _dd18_checkin_email_line(user_language, watched_username, p_range)
             else:
                 param_display = t.get(p_name, p_name)
                 # F18: one-day streaks: "Oct 26 - Oct 26" -> "Oct 26", and "for 1 day" instead of "1 consecutive days".
@@ -5164,8 +5331,8 @@ def send_consolidated_wellness_alert_email(watcher_id, watched_username, trigger
                     <p style="color: #666; line-height: 1.6;">{t['hello']},</p>
                     <p style="color: #999; font-size: 13px; line-height: 1.5; margin-bottom: 4px;">{t['why_received']}</p>
                     <p style="color: #666; line-height: 1.6;">{t['intro']}</p>
-                    <div style="background: #fff3cd; padding: 20px; border-radius: 8px; margin: 20px 0; border-{text_align}: 4px solid #ffc107;">
-                        <ul style="color: #856404; margin: 0; padding-{text_align}: 20px;">
+                    <div style="background: #EEF3F7; padding: 20px; border-radius: 8px; margin: 20px 0; border-{text_align}: 4px solid #5A7A93;">
+                        <ul style="color: #3D4852; margin: 0; padding-{text_align}: 20px;">
                             {params_html}
                         </ul>
                     </div>
@@ -9464,14 +9631,8 @@ def after_request(response):
         if request.path.startswith('/api/') and hasattr(request, '_start_time'):
             try:
                 elapsed_ms = (time.time() - request._start_time) * 1000
-                metric = SystemMetric(
-                    endpoint=request.path,
-                    method=request.method,
-                    status_code=response.status_code,
-                    response_time_ms=round(elapsed_ms, 2)
-                )
-                db.session.add(metric)
-                db.session.commit()
+                _dd15_record_metric(request.path, request.method, response.status_code, round(elapsed_ms, 2))  # DD15 (#P4): batched (was one INSERT + COMMIT per request)
+                db.session.commit()  # kept: still commits anything the request left pending, exactly as before
             except Exception:
                 db.session.rollback()  # Don't let metrics recording break the request
 
@@ -9547,7 +9708,7 @@ def _safe_back_url():
 #      response to this constant, so a page whose tokens were forgotten is still served the new JS.
 #      Step 1 is therefore the one that MUST happen; step 2 keeps the files honest for view-source checks.
 #   Check: GET /api/health -> e2ee.asset_version shows the live value. tools: ts_release_check.py.
-_A92_ASSET_VERSION = 'B240'  # DD4 (DD3 rev 1): B239 -> B240 (index.html: minor DD2-block fixes; every page's ?v in lockstep); DD3 (DD2 rev 1): B238 -> B239 (index.html: DD2 block fixes, desktop sidebar Back; every page's ?v in lockstep); DD2: B237 -> B238 (index.html: DD2 block for Back navigation, new-messages count, Messages phone fit, phone margins/scrolling; about/support: Back to Last Page uses history.back; circles.html: phone margins; every page's ?v in lockstep); CC15 (CC14 rev 1): B236 -> B237 (index.html CC14 block fixes; every page's ?v in lockstep); CC14: B235 -> B236 (index.html: insights/summary rendering + AI insights loader; every page's ?v in lockstep); CC13 (C12 rev 1): B234 -> B235 (index.html C12 block fixes; every page's ?v in lockstep); C12: B233 -> B234 (index.html: profile points fix + C12 block; parameters/circles: ts-c12-theme; every page's ?v in lockstep); C7 (C6 rev 2): B232 -> B233 (index.html: narrow-phone layout fixes in style#ts-c6-fit; parameters.html: style#ts-c7-diary-fit); C6: B231 -> B232 (index.html: Home layout fit fixes + two one-line JS edits; circles.html fit fix; every page's ?v brought into lockstep); A51 FB rev 2: B230 -> B231 (e2ee.js: keeping the device key after sign-out is now a per-member opt-in set only by ticking the box); A51 FB: B229 -> B230 (e2ee.js: ticked "Don't remind me again" now persists on Create/Unlock too, is no longer cleared by unlocking, and keeps the device key across sign-out); B56 (A55 fix): B228 -> B229 (e2ee.js: "Don't remind me again" shown on every prompt incl. pill/Settings, and a plain "Not now" now persists to localStorage, not just the session); A51 rev 6: B227 -> B228; A51 rev 5: B226 -> B227; A51 rev 4: B225 -> B226; A51 rev 3: B224 -> B225; A51 rev 2: B223 -> B224; A51: B222 -> B223; A32: B221 -> B222; A31: B220 -> B221; Rnd 6: B219 -> B220; F21 rev 5: B218 -> B219; F21 rev 4: B217 -> B218; F21 rev 3: B216 -> B217; F21 rev 2: B215 -> B216; F21: B214 -> B215 (F18 rev 2: B214; F18: B213; F17: B212, F16: B211, F15: B210)
+_A92_ASSET_VERSION = 'B253'  # DD21: B252 -> B253 (insights cut-off fix, monthly e-mail report; every page's ?v in lockstep); DD20 (DD19 rev 1): B251 -> B252 (app.py / index.html minor DD20 fixes; every page's ?v in lockstep); DD19 (DD18 rev 1): B250 -> B251 (app.py DD19 fixes; index.html DD19 minor fixes; every page's ?v in lockstep); DD18: B249 -> B250 (index.html DD18 blocks; app.py DD18 server block; every page's ?v in lockstep); DD17 (DD16 rev 1): B248 -> B249 (index.html minor DD15-block fixes; app.py #P3 weak ETag; every page's ?v in lockstep); DD16 (DD15 rev 1): B247 -> B248 (index.html DD15-block fixes; app.py #P2 rolling-deploy fix; every page's ?v in lockstep); DD15: B246 -> B247 (index.html DD15 block, i18n.js / collection / parameters terminology; app.py DD15 server block; every page's ?v in lockstep, and DD15 #P1 appends each file's content hash at serve time); DD14 (DD13 rev 1): B245 -> B246 (index.html: he/ar welcome-gift text order; every page's ?v in lockstep); DD13 (DD12 rev 1): B244 -> B245 (index.html DD12-block fixes; app.py insights facts + welcome-gift hardening; every page's ?v in lockstep); DD12: B243 -> B244 (index.html: DD12 block; every page's ?v and every attached JS header in lockstep); DD9 (DD8 rev 1): B242 -> B243 (index.html: DD9 additions in the DD7 block; every page's ?v in lockstep); DD8 (DD7 rev 1): B241 -> B242 (index.html: minor DD7-block fixes; every page's ?v in lockstep); DD7: B240 -> B241 (index.html: DD7 block, section switches, scores, alert wording, phone extras; every page's ?v in lockstep); DD4 (DD3 rev 1): B239 -> B240 (index.html: minor DD2-block fixes; every page's ?v in lockstep); DD3 (DD2 rev 1): B238 -> B239 (index.html: DD2 block fixes, desktop sidebar Back; every page's ?v in lockstep); DD2: B237 -> B238 (index.html: DD2 block for Back navigation, new-messages count, Messages phone fit, phone margins/scrolling; about/support: Back to Last Page uses history.back; circles.html: phone margins; every page's ?v in lockstep); CC15 (CC14 rev 1): B236 -> B237 (index.html CC14 block fixes; every page's ?v in lockstep); CC14: B235 -> B236 (index.html: insights/summary rendering + AI insights loader; every page's ?v in lockstep); CC13 (C12 rev 1): B234 -> B235 (index.html C12 block fixes; every page's ?v in lockstep); C12: B233 -> B234 (index.html: profile points fix + C12 block; parameters/circles: ts-c12-theme; every page's ?v in lockstep); C7 (C6 rev 2): B232 -> B233 (index.html: narrow-phone layout fixes in style#ts-c6-fit; parameters.html: style#ts-c7-diary-fit); C6: B231 -> B232 (index.html: Home layout fit fixes + two one-line JS edits; circles.html fit fix; every page's ?v brought into lockstep); A51 FB rev 2: B230 -> B231 (e2ee.js: keeping the device key after sign-out is now a per-member opt-in set only by ticking the box); A51 FB: B229 -> B230 (e2ee.js: ticked "Don't remind me again" now persists on Create/Unlock too, is no longer cleared by unlocking, and keeps the device key across sign-out); B56 (A55 fix): B228 -> B229 (e2ee.js: "Don't remind me again" shown on every prompt incl. pill/Settings, and a plain "Not now" now persists to localStorage, not just the session); A51 rev 6: B227 -> B228; A51 rev 5: B226 -> B227; A51 rev 4: B225 -> B226; A51 rev 3: B224 -> B225; A51 rev 2: B223 -> B224; A51: B222 -> B223; A32: B221 -> B222; A31: B220 -> B221; Rnd 6: B219 -> B220; F21 rev 5: B218 -> B219; F21 rev 4: B217 -> B218; F21 rev 3: B216 -> B217; F21 rev 2: B215 -> B216; F21: B214 -> B215 (F18 rev 2: B214; F18: B213; F17: B212, F16: B211, F15: B210)
 
 
 # =====================================================================
@@ -9583,8 +9744,8 @@ def _f21_pin_asset_versions(response):
         if b'/static/js/' not in body:
             return response
         ver = _A92_ASSET_VERSION.encode('ascii')
-        new = _F21_JS_V_RE.sub(lambda m: m.group(1) + b'?v=' + ver, body)
-        new = _F21_JS_NOV_RE.sub(lambda m: m.group(1) + b'?v=' + ver + b'"', new)
+        new = _F21_JS_V_RE.sub(lambda m: m.group(1) + b'?v=' + _dd15_js_tag(m.group(1)).encode('ascii'), body)  # DD15 (#P1): <version>.<content hash>
+        new = _F21_JS_NOV_RE.sub(lambda m: m.group(1) + b'?v=' + _dd15_js_tag(m.group(1)).encode('ascii') + b'"', new)  # DD15 (#P1)
         if new != body:
             response.set_data(new)
     except Exception as _f21_e:
@@ -9727,10 +9888,10 @@ _F21_FALLBACK_ICON_192_B64 = (
 )
 _f21_icon_cache = {}
 _F21_SHORTCUTS = {
-    'en': ('Daily check-in', 'Dream Cards'),
-    'he': ('צ׳ק־אין יומי', 'כרטיסי חלומות'),
-    'ar': ('تسجيل الحضور اليومي', 'بطاقات الأحلام'),
-    'ru': ('Ежедневная отметка', 'Карточки мечты'),
+    'en': ('Daily check-in', 'Personal Digital Assets'),   # DD15 (#1): official name of the store assets
+    'he': ('צ׳ק־אין יומי', 'נכסים דיגיטליים אישיים'),
+    'ar': ('تسجيل الحضور اليومي', 'الأصول الرقمية الشخصية'),
+    'ru': ('Ежедневная отметка', 'Личные цифровые активы'),
 }
 
 
@@ -9820,6 +9981,261 @@ def f21_manifest():
     resp.headers['Vary'] = 'Accept-Language'
     return resp
 # ===================== END F21 server block =====================
+
+
+# =====================================================================
+# DD15 (B247): additive server block, performance items #P1-#P5 (the client items #P6-#P8 are in index.html, DD15
+#   block). Remove this block and the five one-line hooks marked "DD15 (#P..)" to revert. No route, query result or
+#   page markup is changed by anything here.
+#   #P1 CONTENT-HASHED SCRIPT URLS: _f21_pin_asset_versions now writes ?v=<_A92_ASSET_VERSION>.<10 hex of the file's
+#       SHA-256> for every /static/js/<name>.js it pins (it already pinned ?v on every HTML page). A JS file whose
+#       content changes gets a new URL on the next page load even when a ?v bump was missed, which is the stale-cache
+#       problem that came back several times. A file that cannot be read keeps the plain ?v=<version> (old behaviour).
+#   #P2 LONG CACHE FOR THOSE URLS: /static/js/<name>.js asked for with exactly its current hashed ?v gets
+#       "public, max-age=31536000, immutable", so phones stop re-checking i18n.js (~580 KB) and the other scripts on
+#       every visit. Every other /static request keeps "public, max-age=604800" (one-line hook in add_cache_headers).
+#       Safe by construction: new content means a new hash, so a new URL.
+#   #P3 GZIP FOR STATIC TEXT FILES: Flask streams /static files (direct_passthrough), so compress_response skipped them
+#       and the big scripts left the server uncompressed unless a proxy compressed them. .js / .css / .json / .svg /
+#       .txt / manifest files are now gzipped once per file version (kept in memory by path + mtime + size; level 9,
+#       paid once). Range requests, non-200 answers and already-encoded answers are left alone.
+#   #P4 BATCHED API METRICS: after_request used to INSERT + COMMIT one system_metrics row for EVERY /api/ call (an extra
+#       database write on every request, polls included). Rows are now buffered per worker and written together (every
+#       50 rows or 10 seconds) on their own connection. The request's db.session.commit() in after_request is kept, so
+#       anything a request left pending is committed exactly as before. At most ~10 s of metric rows can be lost if a
+#       worker is killed (flushed at normal exit).
+#   #P5 INDEXES FOR THE HOT POLLS (PostgreSQL only; run from _background_init after init_database; CREATE INDEX
+#       CONCURRENTLY, which never blocks inserts / updates; one worker at a time via an advisory lock):
+#       alerts(user_id, is_read, created_at) -> /api/alerts (polled every 30-60 s by every open dashboard);
+#       messages(recipient_id, is_read) -> /api/messages/unread_count badge; follow_requests(target_id, status) ->
+#       pending requests; follows(followed_id) -> followers lists and the feed-post alert fan-out.
+# =====================================================================
+import atexit as _dd15_atexit
+import hashlib as _dd15_hashlib
+
+_DD15_JS_TAGS = {}   # #P1: file name -> (mtime_ns, size, tag)
+
+
+def _dd15_static_root():
+    return app.static_folder or os.path.join(app.root_path, 'static')
+
+
+def _dd15_js_tag(name):
+    """#P1: '<version>.<10 hex>' for static/js/<name>; the plain version when the file cannot be read."""
+    ver = _A92_ASSET_VERSION
+    try:
+        if isinstance(name, bytes):
+            name = name.decode('ascii', 'ignore')
+        base = name.rsplit('/', 1)[-1]
+        if not re.fullmatch(r'[\w.\-]+\.js', base):
+            return ver
+        p = os.path.join(_dd15_static_root(), 'js', base)
+        st = os.stat(p)
+        hit = _DD15_JS_TAGS.get(base)
+        if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size and hit[2].startswith(ver + '.'):
+            return hit[2]
+        h = _dd15_hashlib.sha256()
+        with open(p, 'rb') as fh:
+            for chunk in iter(lambda: fh.read(65536), b''):
+                h.update(chunk)
+        tag = ver + '.' + h.hexdigest()[:10]
+        _DD15_JS_TAGS[base] = (st.st_mtime_ns, st.st_size, tag)
+        return tag
+    except Exception:
+        return ver
+
+
+def _dd15_static_cache_control():
+    """#P2: Cache-Control for a /static response (called from add_cache_headers)."""
+    try:
+        path = request.path or ''
+        if path.startswith('/static/js/') and path.endswith('.js') and '/' not in path[len('/static/js/'):]:
+            v = request.args.get('v') or ''
+            if '.' in v and v == _dd15_js_tag(path):
+                return 'public, max-age=31536000, immutable'
+            if '.' in v:
+                # DD16 (F2, MODERATE): a hashed URL this server cannot vouch for, e.g. during a rolling deploy the new
+                # page names the new hash but the request reaches an instance still holding the old file. Answer
+                # no-cache so that old content is never kept for a week under the new URL.
+                return 'no-cache'
+    except Exception:
+        pass
+    return 'public, max-age=604800'   # unchanged rule for everything else
+
+
+_DD15_GZ = {}   # #P3: absolute path -> (mtime_ns, size, gzip bytes)
+_DD15_GZ_LOCK = threading.Lock()
+_DD15_GZ_TYPES = ('javascript', 'text/css', 'json', 'image/svg', 'text/plain', 'manifest')
+_dd15_gz_warned = [False]
+
+
+@app.after_request
+def _dd15_gzip_static(response):
+    # ORDER NOTE: registered after compress_response, so it runs before it; compress_response then sees
+    # Content-Encoding and leaves the answer alone. HTML is never touched here (the CSP nonce hook needs it plain).
+    try:
+        path = request.path or ''
+        if not path.startswith('/static/') or response.status_code != 200:
+            return response
+        if 'gzip' not in (request.headers.get('Accept-Encoding') or '').lower():
+            return response
+        if response.headers.get('Content-Encoding') or request.headers.get('Range'):
+            return response
+        if response.headers.get('X-Sendfile'):   # DD17 (R4): defensive; USE_X_SENDFILE is not enabled today
+            return response
+        ctype = (response.headers.get('Content-Type') or '').lower()
+        if 'text/html' in ctype or not any(t in ctype for t in _DD15_GZ_TYPES):
+            return response
+        from werkzeug.security import safe_join
+        p = safe_join(_dd15_static_root(), path[len('/static/'):])
+        if not p or not os.path.isfile(p):
+            return response
+        st = os.stat(p)
+        if st.st_size < 1024 or st.st_size > 8 * 1024 * 1024:
+            return response
+        hit = _DD15_GZ.get(p)
+        if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+            gz = hit[2]
+        else:
+            with open(p, 'rb') as fh:
+                raw = fh.read()
+            if len(raw) != st.st_size:
+                return response   # file changing under us: send it as it is
+            gz = _gzip_module.compress(raw, compresslevel=9)
+            if len(gz) >= len(raw):
+                return response
+            with _DD15_GZ_LOCK:
+                if len(_DD15_GZ) > 300:
+                    _DD15_GZ.clear()
+                _DD15_GZ[p] = (st.st_mtime_ns, st.st_size, gz)
+        try:
+            if hasattr(response.response, 'close'):
+                response.response.close()   # release the open file Flask was going to stream
+        except Exception:
+            pass
+        response.direct_passthrough = False
+        response.set_data(gz)
+        response.headers['Content-Encoding'] = 'gzip'
+        _et = response.headers.get('ETag')   # DD17 (R5): another encoding of the same file -> weak validator
+        if _et and not _et.startswith('W/'):
+            response.headers['ETag'] = 'W/' + _et
+        vary = response.headers.get('Vary') or ''
+        if 'accept-encoding' not in vary.lower():
+            response.headers['Vary'] = (vary + ', ' if vary else '') + 'Accept-Encoding'
+    except Exception as _dd15_e:
+        if not _dd15_gz_warned[0]:
+            _dd15_gz_warned[0] = True
+            try:
+                logger.warning(f"[DD15 #P3] static gzip skipped: {_dd15_e}")
+            except Exception:
+                pass
+    return response
+
+
+_DD15_METRIC_ROWS = []          # #P4
+_DD15_METRIC_LOCK = threading.Lock()
+_DD15_METRIC_LAST = [time.time()]
+_DD15_METRIC_BATCH = 50
+_DD15_METRIC_SECONDS = 10.0
+
+
+def _dd15_flush_metrics(rows):
+    if not rows:
+        return
+    try:
+        with db.engine.begin() as conn:
+            conn.execute(SystemMetric.__table__.insert(), rows)
+    except Exception as e:
+        try:
+            logger.warning(f"[DD15 #P4] {len(rows)} metric rows not recorded: {type(e).__name__}")
+        except Exception:
+            pass
+
+
+def _dd15_record_metric(endpoint, method, status_code, response_time_ms):
+    """#P4: buffer one system_metrics row; write the buffer every 50 rows or 10 seconds."""
+    rows = None
+    now = time.time()
+    with _DD15_METRIC_LOCK:
+        _DD15_METRIC_ROWS.append({
+            'endpoint': str(endpoint or '')[:200], 'method': str(method or '')[:10],
+            'status_code': int(status_code), 'response_time_ms': float(response_time_ms),
+            'created_at': datetime.utcnow(),
+        })
+        if len(_DD15_METRIC_ROWS) >= _DD15_METRIC_BATCH or now - _DD15_METRIC_LAST[0] >= _DD15_METRIC_SECONDS:
+            rows = list(_DD15_METRIC_ROWS)
+            del _DD15_METRIC_ROWS[:]
+            _DD15_METRIC_LAST[0] = now
+    if rows:
+        _dd15_flush_metrics(rows)
+
+
+def _dd15_metrics_at_exit():
+    try:
+        with _DD15_METRIC_LOCK:
+            rows = list(_DD15_METRIC_ROWS)
+            del _DD15_METRIC_ROWS[:]
+        if rows:
+            with app.app_context():
+                _dd15_flush_metrics(rows)
+    except Exception:
+        pass
+
+
+_dd15_atexit.register(_dd15_metrics_at_exit)
+
+
+_DD15_HOT_INDEXES = (   # #P5: (name, table, columns)
+    ('ix_dd15_alerts_user_unread_created', 'alerts', '(user_id, is_read, created_at)'),
+    ('ix_dd15_messages_recipient_unread', 'messages', '(recipient_id, is_read)'),
+    ('ix_dd15_follow_requests_target_status', 'follow_requests', '(target_id, status)'),
+    ('ix_dd15_follows_followed', 'follows', '(followed_id)'),
+)
+_DD15_INDEX_LOCK_KEY = 72471547   # pg advisory lock: one worker builds, the others skip
+
+
+def _dd15_ensure_hot_indexes():
+    """#P5: create the polling indexes if missing. PostgreSQL only, non-fatal, never blocks writes."""
+    try:
+        with app.app_context():
+            if db.engine.dialect.name != 'postgresql':
+                return
+            with db.engine.connect() as conn:
+                conn = conn.execution_options(isolation_level='AUTOCOMMIT')
+                if not conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {'k': _DD15_INDEX_LOCK_KEY}).scalar():
+                    logger.info("[DD15 #P5] another worker is checking the indexes; skipped here")
+                    return
+                try:
+                    conn.execute(text("SET lock_timeout = '30s'"))
+                    for name, table, cols in _DD15_HOT_INDEXES:
+                        try:
+                            valid = conn.execute(text(
+                                "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                                "WHERE c.relname = :n"), {'n': name}).scalar()
+                            if valid is True:
+                                continue
+                            if valid is False:   # left INVALID by an interrupted earlier build: rebuild it
+                                conn.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {name}"))
+                            conn.execute(text(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON {table} {cols}"))
+                            logger.info(f"[DD15 #P5] index {name} created on {table}{cols}")
+                        except Exception as e:
+                            logger.warning(f"[DD15 #P5] index {name} not created (will retry on next start): {e}")
+                            try:
+                                conn.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {name}"))
+                            except Exception:
+                                pass
+                finally:
+                    try:
+                        conn.execute(text("RESET lock_timeout"))
+                        conn.execute(text("SELECT pg_advisory_unlock(:k)"), {'k': _DD15_INDEX_LOCK_KEY})
+                    except Exception:
+                        pass
+    except Exception as e:
+        try:
+            logger.warning(f"[DD15 #P5] index check skipped: {e}")
+        except Exception:
+            pass
+# ===================== END DD15 server block =====================
 
 
 # =====================================================================
@@ -9973,7 +10389,7 @@ def robots_txt():
 def sitemap_xml():
     """List the public pages for search engines to consider."""
     base = request.url_root.rstrip('/')
-    public_paths = ['/', '/about', '/support', '/privacy']   # ONLY genuinely public pages (F15: + /privacy)
+    public_paths = ['/', '/about', '/support', '/privacy', '/references']   # ONLY genuinely public pages (F15: + /privacy; DD12: + /references)
     items = "".join(
         "<url><loc>{}{}</loc><changefreq>weekly</changefreq></url>".format(base, p)
         for p in public_paths
@@ -12715,6 +13131,205 @@ def f15_privacy_notice():
     return Response(html, mimetype='text/html')
 
 
+# =====================================================================
+# DD12 (#2): PUBLIC SCIENTIFIC REFERENCES PAGE (/references). Same build as /privacy: generated here, no scripts, four
+# languages (?lang=, else the member's language, else the browser's), linked from the bottom of the signed-out home page
+# and listed in sitemap.xml. The quotation is copied word for word from Prof. Yoav Ganzach's signed Scientific Support
+# and Advisory Statement (TheraRec.pdf, page 2) and stays in its original English in every language. Every citation and
+# link was checked against the publisher / PubMed / WHO / NIMH record when this was added (Nov 2026). Citations stay in
+# English (dir="ltr"); only the page text is translated. Edit _DD12_REFS to add or remove sources.
+# =====================================================================
+_DD12_QUOTE = ('Its promising contribution is the connection between a useful personal information history, '
+               'sustained self-care and timely human support.')
+_DD12_QUOTE_BY = ('Professor Yoav Ganzach, Professor Emeritus, Coller School of Management, Tel Aviv University; '
+                  'scientific adviser to TheraSocial')
+_DD12_REFS = {
+    'letter': [
+        ('Ganzach, Y., Bulmash, B., & Pazy, A. (2023). Top-down versus bottom-up processes in the formation of positive '
+         'and negative retrospective affect. Cognition and Emotion, 37(1), 86-97.',
+         'https://doi.org/10.1080/02699931.2022.2146658'),
+        ('Seligman, M. E. P., Steen, T. A., Park, N., & Peterson, C. (2005). Positive psychology progress: Empirical '
+         'validation of interventions. American Psychologist, 60(5), 410-421.',
+         'https://doi.org/10.1037/0003-066X.60.5.410'),
+        ('Guevarra, D. A., et al. (2025). Scaling a Brief Digital Well-Being Intervention (the Big Joy Project) and '
+         'Sociodemographic Moderators: Single-Group Pre-Post Study. Journal of Medical Internet Research, 27, e72053.',
+         'https://doi.org/10.2196/72053'),
+        ('World Health Organization (2025). From loneliness to social connection: Charting a path to healthier '
+         'societies. Report of the WHO Commission on Social Connection.',
+         'https://www.who.int/publications/i/item/978240112360'),
+        ('Kleiman, E. M., Turner, B. J., Fedor, S., Beale, E. E., Huffman, J. C., & Nock, M. K. (2017). Examination of '
+         'real-time fluctuations in suicidal ideation and its risk factors: Results from two ecological momentary '
+         'assessment studies. Journal of Abnormal Psychology, 126(6), 726-738.',
+         'https://doi.org/10.1037/abn0000273'),
+        ('Fleischmann, A., et al. (2008). Effectiveness of brief intervention and contact for suicide attempters: A '
+         'randomized controlled trial in five countries. Bulletin of the World Health Organization, 86(9), 703-709.',
+         'https://doi.org/10.2471/BLT.07.046995'),
+        ('National Institute of Mental Health (revised 2025). Warning Signs of Suicide.',
+         'https://www.nimh.nih.gov/health/publications/warning-signs-of-suicide'),
+    ],
+    'app': [
+        ('Gollwitzer, P. M., & Sheeran, P. (2006). Implementation intentions and goal achievement: A meta-analysis of '
+         'effects and processes. Advances in Experimental Social Psychology, 38, 69-119.',
+         'https://doi.org/10.1016/S0065-2601(06)38002-1'),
+        ('Toli, A., Webb, T. L., & Hardy, G. E. (2016). Does forming implementation intentions help people with mental '
+         'health problems to achieve goals? A meta-analysis of experimental studies with clinical and analogue samples. '
+         'British Journal of Clinical Psychology, 55, 69-90.',
+         'https://doi.org/10.1111/bjc.12086'),
+        ('Pearce, M., et al. (2022). Association between physical activity and risk of depression: A systematic review '
+         'and meta-analysis. JAMA Psychiatry, 79(6), 550-559.',
+         'https://doi.org/10.1001/jamapsychiatry.2022.0609'),
+        ('Balban, M. Y., et al. (2023). Brief structured respiration practices enhance mood and reduce physiological '
+         'arousal. Cell Reports Medicine, 4(1), 100895.',
+         'https://doi.org/10.1016/j.xcrm.2022.100895'),
+        ('Liu, P. J., Rim, S., Min, L., & Min, K. E. (2023). The surprise of reaching out: Appreciated more than we '
+         'think. Journal of Personality and Social Psychology, 124(4), 754-771.',
+         'https://doi.org/10.1037/pspi0000402'),
+    ],
+}
+_DD12_REF_TXT = {
+    'en': {'title': 'Scientific References',
+           'intro': 'TheraSocial brings together brief daily check-ins, a view of how things change over time, and support '
+                    'from people you trust. These are the studies and reports behind that approach.',
+           'caption': 'From the Scientific Support and Advisory Statement of our scientific adviser',
+           'orig': '',
+           'personal': "The statement reflects Prof. Ganzach's scientific judgment and advisory involvement in a personal "
+                       "capacity. It does not imply institutional endorsement.",
+           'h_letter': 'Sources cited in the advisory statement',
+           'h_app': 'Research behind Personalized Insights and Your Week at a Glance',
+           'note': 'These sources are about the ideas TheraSocial builds on. They are not studies of TheraSocial itself; '
+                   'its own benefit and safety still have to be measured in dedicated studies.',
+           'home': 'Back to TheraSocial', 'about': 'About', 'support': 'Support', 'privacy': 'Privacy Notice'},
+    'he': {'title': 'מקורות מדעיים',
+           'intro': 'TheraSocial משלבת צ׳ק־אין יומי קצר, מבט על השינויים לאורך זמן ותמיכה מאנשים שאתם סומכים עליהם. '
+                    'אלה המחקרים והדוחות שעליהם הגישה הזו נשענת.',
+           'caption': 'מתוך הצהרת התמיכה והייעוץ המדעי של היועץ המדעי שלנו',
+           'orig': 'הציטוט מובא בשפת המקור, אנגלית.',
+           'personal': 'ההצהרה משקפת את שיקול דעתו המדעי של פרופ׳ גנזך ואת מעורבותו כיועץ, בתפקידו האישי. '
+                       'אין בה משום אישור מוסדי.',
+           'h_letter': 'מקורות שצוטטו בהצהרת הייעוץ',
+           'h_app': 'המחקר שמאחורי ״תובנות מותאמות אישית״ ו״השבוע שלך במבט אחד״',
+           'note': 'מקורות אלה עוסקים ברעיונות ש־TheraSocial נשענת עליהם. אין אלה מחקרים על TheraSocial עצמה; '
+                   'התועלת והבטיחות שלה עוד צריכות להימדד במחקרים ייעודיים.',
+           'home': 'חזרה ל־TheraSocial', 'about': 'אודות', 'support': 'תמיכה', 'privacy': 'הודעת הפרטיות'},
+    'ar': {'title': 'المراجع العلمية',
+           'intro': 'يجمع TheraSocial بين تسجيل يومي قصير، ونظرة على كيفية تغيّر الأمور مع الوقت، ودعم من أشخاص تثقون بهم. '
+                    'هذه هي الدراسات والتقارير التي يستند إليها هذا النهج.',
+           'caption': 'من بيان الدعم والاستشارة العلمية لمستشارنا العلمي',
+           'orig': 'الاقتباس منقول بلغته الأصلية، الإنجليزية.',
+           'personal': 'يعبّر البيان عن الرأي العلمي للبروفيسور غنزاخ ودوره الاستشاري بصفته الشخصية، '
+                       'ولا يعني تأييدًا مؤسسيًا.',
+           'h_letter': 'المصادر المذكورة في البيان الاستشاري',
+           'h_app': 'الأبحاث التي تستند إليها «رؤى مخصصة» و«أسبوعك في لمحة»',
+           'note': 'تتناول هذه المصادر الأفكار التي يقوم عليها TheraSocial، وليست دراسات عن TheraSocial نفسه؛ '
+                   'فما زال يجب قياس فائدته وسلامته في دراسات مخصّصة.',
+           'home': 'العودة إلى TheraSocial', 'about': 'حول', 'support': 'الدعم', 'privacy': 'إشعار الخصوصية'},
+    'ru': {'title': 'Научные источники',
+           'intro': 'TheraSocial объединяет короткие ежедневные отметки, взгляд на то, как всё меняется со временем, и поддержку '
+                    'людей, которым вы доверяете. Вот исследования и отчёты, на которых основан этот подход.',
+           'caption': 'Из заявления о научной поддержке и консультировании нашего научного консультанта',
+           'orig': 'Цитата приведена на языке оригинала (английском).',
+           'personal': 'Заявление отражает научное мнение профессора Ганзаха и его консультативное участие в личном качестве. '
+                       'Оно не означает поддержки со стороны какого-либо учреждения.',
+           'h_letter': 'Источники, на которые ссылается заявление',
+           'h_app': 'Исследования, на которых основаны «Персональные выводы» и «Ваша неделя вкратце»',
+           'note': 'Эти источники посвящены идеям, на которых построен TheraSocial. Это не исследования самого TheraSocial; '
+                   'его собственную пользу и безопасность ещё предстоит измерить в отдельных исследованиях.',
+           'home': 'Вернуться в TheraSocial', 'about': 'О нас', 'support': 'Поддержка', 'privacy': 'Уведомление о конфиденциальности'},
+}
+
+
+def _dd12_ref_lang():
+    lang = (request.args.get('lang') or '').strip().lower()[:2]
+    if lang in _DD12_REF_TXT:
+        return lang
+    try:
+        if session.get('user_id'):
+            u = db.session.get(User, session['user_id'])
+            pl = ((getattr(u, 'preferred_language', None) or '')[:2]).lower()
+            if pl in _DD12_REF_TXT:
+                return pl
+    except Exception:
+        pass
+    return request.accept_languages.best_match(list(_DD12_REF_TXT.keys())) or 'en'
+
+
+@app.route('/references')
+def dd12_references_page():
+    """DD12: public scientific references page. No scripts, no personal data."""
+    from markupsafe import escape as _e
+    lang = _dd12_ref_lang()
+    T = _DD12_REF_TXT[lang]
+    rtl = lang in ('he', 'ar')
+
+    def refs(key):
+        return ''.join('<li dir="ltr"><span>%s</span> <a href="%s" target="_blank" rel="noopener noreferrer">%s</a></li>'
+                       % (_e(c), _e(u), _e(u.replace('https://', ''))) for c, u in _DD12_REFS[key])
+    langs = ' · '.join('<a href="/references?lang=%s"%s><bdi>%s</bdi></a>' % (c, ' aria-current="page"' if c == lang else '', n)
+                       for c, n in (('en', 'English'), ('he', 'עברית'), ('ar', 'العربية'), ('ru', 'Русский')))
+    q = '?lang=' + lang
+    html = (
+        '<!DOCTYPE html><html lang="%(lang)s" dir="%(dir)s"><head><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
+        '<meta name="referrer" content="strict-origin-when-cross-origin">'
+        '<meta name="theme-color" content="#6B8BA4">'
+        '<title>%(title)s - TheraSocial</title>'
+        '<meta name="description" content="The research behind TheraSocial: daily self-reports, personal trends over time and timely human support.">'
+        '<style>'
+        '*{box-sizing:border-box;margin:0;padding:0}'
+        'html{-webkit-text-size-adjust:100%%;text-size-adjust:100%%}'
+        'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen,Ubuntu,sans-serif;'
+        'background:linear-gradient(135deg,#6B8BA4 0%%,#B6A9C9 100%%);min-height:100vh;color:#333;line-height:1.65;'
+        'padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));'
+        '-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-kerning:normal}'
+        '.container{max-width:880px;margin:0 auto;background:rgba(255,255,255,.96);border-radius:20px;padding:40px;'
+        'box-shadow:0 20px 60px rgba(0,0,0,.1)}'
+        '.langs{text-align:end;font-size:.9em;margin-bottom:18px}'
+        'h1{color:#3D4852;font-size:2.2em;margin-bottom:12px;text-wrap:balance}'
+        'h2{color:#5A7A93;font-size:1.25em;margin:32px 0 12px;text-wrap:balance}'
+        'p,li{text-wrap:pretty}'
+        'a{color:#5A7A93;font-weight:600;overflow-wrap:anywhere}'
+        'a:focus-visible{outline:3px solid rgba(90,122,147,.45);outline-offset:2px;border-radius:4px}'
+        '.intro{color:#555;font-size:1.08em}'
+        'figure{margin:28px 0 8px;padding:22px 24px;background:#F4F7FA;border-radius:16px;border-inline-start:4px solid #6B8BA4}'
+        'blockquote{font-size:1.18em;line-height:1.55;color:#2F3A45;font-style:italic}'
+        'figcaption{margin-top:12px;font-size:.92em;color:#4B5563}'
+        '.cap{display:block;color:#6B7280;margin-bottom:4px}'
+        '.muted{color:#6B7280;font-size:.9em;margin-top:8px}'
+        'ol{padding-inline-start:22px}'
+        'li{margin:0 0 12px;font-size:.96em;text-align:left}'
+        'li a{font-weight:500;font-size:.92em}'
+        '.note{margin-top:26px;padding:14px 16px;border-radius:12px;background:#FAF7F0;color:#5B5346;font-size:.95em}'
+        '.foot{margin-top:34px;padding-top:18px;border-top:1px solid #e5e7eb;display:flex;gap:16px;flex-wrap:wrap;'
+        'justify-content:space-between;align-items:center}'
+        '.btn{display:inline-block;padding:12px 26px;min-height:44px;border-radius:25px;color:#fff;text-decoration:none;'
+        'background:linear-gradient(135deg,#5A7A93 0%%,#6B8BA4 100%%)}'
+        '@media (max-width:768px){body{padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}'
+        '.container{padding:22px 16px;border-radius:12px}h1{font-size:1.7em}figure{padding:18px 16px}blockquote{font-size:1.08em}}'
+        'html:not([dir="rtl"]) h1{letter-spacing:-.02em}'
+        '</style></head><body><main class="container">'
+        '<nav class="langs" aria-label="Language">%(langs)s</nav>'
+        '<h1>%(title)s</h1><p class="intro">%(intro)s</p>'
+        '<figure><blockquote lang="en" dir="ltr">&ldquo;%(quote)s&rdquo;</blockquote>'
+        '<figcaption><span class="cap">%(caption)s</span><span lang="en" dir="ltr">%(by)s</span>%(orig)s'
+        '<p class="muted">%(personal)s</p></figcaption></figure>'
+        '<h2>%(h_letter)s</h2><ol>%(letter)s</ol>'
+        '<h2>%(h_app)s</h2><ol>%(app)s</ol>'
+        '<p class="note">%(note)s</p>'
+        '<div class="foot"><span><a class="btn" href="/">%(home)s</a></span>'
+        '<span><a href="/about">%(about)s</a> · <a href="/support">%(support)s</a> · <a href="/privacy%(q)s">%(privacy)s</a></span></div>'
+        '</main></body></html>'
+    ) % {
+        'lang': lang, 'dir': 'rtl' if rtl else 'ltr', 'title': _e(T['title']), 'intro': _e(T['intro']), 'langs': langs,
+        'quote': _e(_DD12_QUOTE), 'caption': _e(T['caption']), 'by': _e(_DD12_QUOTE_BY),
+        'orig': ('<p class="muted">%s</p>' % _e(T['orig'])) if T['orig'] else '',
+        'personal': _e(T['personal']), 'h_letter': _e(T['h_letter']), 'letter': refs('letter'),
+        'h_app': _e(T['h_app']), 'app': refs('app'), 'note': _e(T['note']), 'home': _e(T['home']),
+        'about': _e(T['about']), 'support': _e(T['support']), 'privacy': _e(T['privacy']), 'q': q,
+    }
+    return Response(html, mimetype='text/html')
+# ===================== END DD12 (#2) =====================
+
+
 @app.route('/api/admin/records-of-processing', methods=['GET'])
 @admin_required
 def f15_records_of_processing():
@@ -14116,6 +14731,9 @@ def get_alerts():
             if not recent:
                 return True  # No params row — show it
             content_lower = alert.content.lower()
+            _dd19_name = (getattr(alert.source_user, 'username', None) or '').lower()  # DD19: look for the parameter after the name,
+            if _dd19_name and content_lower.startswith(_dd19_name):                     # so "moody's sleep_quality ..." is not read as mood
+                content_lower = content_lower[len(_dd19_name):]
             for keyword, priv_attr in _param_keywords.items():
                 if keyword in content_lower:
                     param_priv = getattr(recent, priv_attr, 'private')
@@ -14132,6 +14750,7 @@ def get_alerts():
         # PJ401: Filter alerts based on following status
         # PJ704: CRITICAL FIX - Only filter 'trigger' category alerts by following status
         # PI502alt: Also filter trigger alerts below MINIMUM_TRIGGER_DAYS threshold
+        _dd18_ctx = {}  # DD18 (1): per-request cache for _dd18_trigger_alert_allowed
         filtered_alerts = []
         for alert in all_alerts:
             # Check if this alert has a source_user_id AND is a trigger/feed alert
@@ -14152,6 +14771,8 @@ def get_alerts():
                         # T42: Skip trigger alerts where the parameter is now hidden from this viewer
                         if not trigger_alert_visible(alert):
                             logger.debug(f"[T42] Filtering out alert {alert.id}: parameter now private/hidden from viewer {user_id}")
+                            continue
+                        if not _dd18_trigger_alert_allowed(user_id, alert, _dd18_ctx, following_set, _privacy_cache):  # DD18 (1): trigger still on, still in a circle, still shared
                             continue
                     filtered_alerts.append(alert)
             else:
@@ -17302,6 +17923,7 @@ def process_background_jobs(batch_size=10):
                     
                     if user_id and param_snapshot:
                         process_parameter_triggers_async(user_id, param_snapshot)
+                        _dd18_process_checkin_done(user_id, param_snapshot)  # DD18 (1): "Completed a check-in" triggers
                         cleanup_stale_trigger_alerts_for_user(user_id)
                     else:
                         raise ValueError(f"Invalid payload for trigger_processing: {job.payload}")
@@ -17618,7 +18240,10 @@ def build_triggered_params_from_alerts(watcher_id, watched_user_id, watched_user
             pass
         return []
 
+    _dd18_ctx = {}  # DD18 (1)
     for a in rows:
+        if not _dd18_trigger_alert_allowed(watcher_id, a, _dd18_ctx):  # DD18 (1): e-mail lists only alerts the member may still receive
+            continue
         content = a.content or ''
         # no_checkin format: "{user} hasn't checked in for N days — ..."
         m_nc = _re.search(r"hasn't checked in for (\d+)\s*day", content)
@@ -18391,7 +19016,8 @@ def cleanup_stale_trigger_alerts_for_user(affected_user_id):
                 alerts_to_remove = Alert.query.filter(
                     Alert.user_id == watcher_id,
                     Alert.alert_type == 'trigger',
-                    Alert.content.like(f"%{affected_user.username}%")
+                    Alert.content.like(f"%{affected_user.username}%"),
+                    or_(Alert.source_user_id == affected_user_id, Alert.source_user_id.is_(None))  # DD19: never alerts about another member ("ann" vs "joann")
                 ).all()
 
                 for alert in alerts_to_remove:
@@ -18423,16 +19049,18 @@ def cleanup_stale_trigger_alerts_for_user(affected_user_id):
             watcher_alerts = Alert.query.filter(
                 Alert.user_id == watcher_id,
                 Alert.alert_type == 'trigger',
-                Alert.content.like(f"%{affected_user.username}%")
+                Alert.content.like(f"%{affected_user.username}%"),
+                or_(Alert.source_user_id == affected_user_id, Alert.source_user_id.is_(None))  # DD19: never alerts about another member
             ).all()
 
             for alert in watcher_alerts:
                 content = alert.content or ""
+                _dd19_rest = content[len(affected_user.username):] if content.startswith(affected_user.username) else content  # DD19: text after the name
 
                 # Find which parameter this alert is about
                 privacy_attr = None
                 for keyword, privacy_field in param_keywords.items():
-                    if keyword in content.lower():
+                    if keyword in _dd19_rest.lower():  # DD19: was content.lower() (a name such as "moody" matched "mood")
                         privacy_attr = privacy_field
                         break
 
@@ -18668,7 +19296,7 @@ def cleanup_all_stale_trigger_alerts():
             # Find which parameter this alert is about
             privacy_attr = None
             for keyword, privacy_field in param_keywords.items():
-                if keyword in content.lower():
+                if keyword in content[len(username):].lower():  # DD19: after the name (was the whole text, so "moody" matched "mood")
                     privacy_attr = privacy_field
                     break
 
@@ -19211,6 +19839,72 @@ def _award_checkin_points(user_id, date_str):
         except Exception:
             pass
         return False
+
+
+# =====================================================================
+# DD12 (#4): WELCOME GIFT. Every member who registers from TS_WELCOME_GIFT_SINCE on (default 2026-11-28, UTC) receives
+# TS_WELCOME_GIFT_POINTS (default 500) points once. Granted on the member's first signed-in visit (index.html asks
+# POST /api/welcome-gift), so every sign-up path is covered (form, Google, magic link, organization invitation) without
+# touching any of them. Exactly once: a 'welcome_gift' points_ledger row is the record, checked under a per-member
+# PostgreSQL advisory lock so two open tabs cannot both grant it. Credited through _points_grant (ledger row + cached
+# users.points in one transaction). Members who registered before the date, and system/operator accounts, are not
+# eligible. TS_WELCOME_GIFT_POINTS=0 switches it off. Never raises; any problem answers {'granted': False}.
+# =====================================================================
+def _dd12_int_env(name, default):
+    try:
+        return int(str(os.environ.get(name, default)).strip())
+    except Exception:
+        return default
+
+
+_DD12_WELCOME_POINTS = _dd12_int_env('TS_WELCOME_GIFT_POINTS', 500)
+_DD12_WELCOME_LOCK_BASE = 861200000000   # advisory-lock key space for this feature (+ member id)
+
+
+def _dd12_welcome_since():
+    try:
+        return datetime.strptime(str(os.environ.get('TS_WELCOME_GIFT_SINCE', '2026-11-28')).strip()[:10], '%Y-%m-%d')
+    except Exception:
+        return datetime(2026, 11, 28)
+
+
+@app.route('/api/welcome-gift', methods=['POST'])
+@login_required
+def dd12_welcome_gift():
+    user_id = session['user_id']
+    try:
+        # 'eligible': False tells the page it never needs to ask again for this member (an error answers without it).
+        if _DD12_WELCOME_POINTS <= 0:
+            return jsonify({'granted': False})   # switched off: the page may ask again once it is switched back on
+        db.session.rollback()   # clean transaction (same precaution as the points award paths)
+        u = db.session.get(User, user_id)
+        created = getattr(u, 'created_at', None) if u else None
+        if created is not None and getattr(created, 'tzinfo', None) is not None:   # DD13: aware value -> naive UTC (no TypeError)
+            from datetime import timezone as _dd13_tz
+            created = created.astimezone(_dd13_tz.utc).replace(tzinfo=None)
+        if not u or not created or created < _dd12_welcome_since() or (getattr(u, 'role', None) or 'user') not in ('user', 'professional'):
+            return jsonify({'granted': False, 'eligible': False})
+        if 'postgresql' in str(db.engine.url):
+            db.session.execute(text('SELECT pg_advisory_xact_lock(:k)'), {'k': _DD12_WELCOME_LOCK_BASE + int(user_id)})
+        already = db.session.execute(
+            select(PointsLedger.id).where(PointsLedger.user_id == user_id, PointsLedger.reason == 'welcome_gift').limit(1)
+        ).first()
+        if already:
+            db.session.rollback()
+            return jsonify({'granted': False, 'eligible': False})
+        _points_grant(user_id, datetime.utcnow().strftime('%Y-%m-%d'), [(_DD12_WELCOME_POINTS, 'welcome_gift')])
+        db.session.commit()
+        balance = db.session.execute(select(func.coalesce(User.points, 0)).where(User.id == user_id)).scalar() or 0
+        logger.info(f"[DD12 WELCOME] granted {_DD12_WELCOME_POINTS} points to user {user_id}")
+        return jsonify({'granted': True, 'points': _DD12_WELCOME_POINTS, 'balance': int(balance)})
+    except Exception as e:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        logger.error(f"[DD12 WELCOME] not granted for user {user_id}: {e}")
+        return jsonify({'granted': False})
+# ===================== END DD12 (#4) =====================
 
 
 @app.route('/api/gift/daily')
@@ -20094,12 +20788,12 @@ def get_progress():
         # FIX #3: Proper date range calculation
         end_date = datetime.now().date()
         start_date = end_date - timedelta(days=days)
-        
+
         # Get parameters for the period
         params_stmt = select(SavedParameters).filter(
             SavedParameters.user_id == user_id,
             SavedParameters.date >= start_date,
-            SavedParameters.date <= end_date
+            SavedParameters.date <= end_date + timedelta(days=_DD12_EAST_OF_UTC_SLACK_DAYS)  # DD12: today's check-in east of UTC
         ).order_by(SavedParameters.date)
         params = db.session.execute(params_stmt).scalars().all()
         
@@ -20192,7 +20886,7 @@ def get_progress():
             _c12_ins = _c12_progress_insights(
                 _c12_series(mood_data, energy_data, sleep_data, activity_data, anxiety_data, belonging_data),
                 len(params), user_language,
-                [p.date.weekday() if hasattr(p.date, 'weekday') else None for p in params])  # CC14: weekly rhythm
+                [_dd12_weekday(p.date) for p in params])  # CC14: weekly rhythm (DD12: string dates too)
             if _c12_ins:
                 insights = _c12_ins
         except Exception as _c12_e:
@@ -20728,6 +21422,7 @@ def _c12_progress_insights(series, total_entries, language='en', weekdays=None):
     M = t['m']
     Mi = {k: v.lower() for k, v in M.items()} if t is _C12_TXT['en'] else M   # mid-sentence form (English only)
     a = _c12_analyze(series)
+    a['trends'] = _dd12_recent_trends(series, a['trends'])   # DD12: "rising / dipped lately" = the latest check-ins
     avgs = {k: v for k, v in a['avgs'].items() if v is not None}
     if not avgs:
         return None
@@ -20745,7 +21440,10 @@ def _c12_progress_insights(series, total_entries, language='en', weekdays=None):
         x, y = a['links'][0][0], a['links'][0][1]
         lines.append(t['link'].replace('{x}', Mi[x]).replace('{y}', Mi[y]))
     try:  # CC14: what the best days had in common + weekly rhythm
-        lines += _c14_extra_lines(series, weekdays, language, Mi)
+        _dd12_extra = _c14_extra_lines(series, weekdays, language, Mi)
+        if a['links'] and _dd12_best_repeats_link(series, a['links'][0]):   # DD12: no ⭐ line that repeats the 🔗 line
+            _dd12_extra = [l for l in _dd12_extra if not l.startswith('⭐')]
+        lines += _dd12_extra
     except Exception:
         pass
     downs = [(m, d) for m, d in a['trends'].items() if d <= -0.4]
@@ -20882,8 +21580,12 @@ def _c12_call_insight_model(system_prompt, user_prompt, max_tokens, language, t_
     now = time.time()
     use_upgraded = (_C12_AI_INSIGHT_MODEL != _C12_AI_FALLBACK_MODEL) and now >= _C12_AI_BREAKER['until']
     if use_upgraded:
-        txt = _call_anthropic_api(system_prompt, user_prompt, max_tokens=max_tokens, language=language,
-                                  model=_C12_AI_INSIGHT_MODEL, timeout=t_main)
+        # DD21: the upgraded model (default claude-sonnet-5-5) thinks by default and its thinking counts toward max_tokens,
+        # so 600 / 700 tokens could be used up mid-answer ("From the earl"). It gets headroom for that thinking, low effort,
+        # and a cut-off reply is rejected (the complete Haiku answer, or the computed text, is shown instead).
+        txt = _call_anthropic_api(system_prompt, user_prompt, max_tokens=max_tokens + _DD21_THINK_HEADROOM,
+                                  language=language, model=_C12_AI_INSIGHT_MODEL, timeout=t_main,
+                                  effort=_DD21_INSIGHT_EFFORT, require_complete=True)
         if txt:
             _C12_AI_BREAKER['fails'] = 0
             return txt
@@ -20895,7 +21597,12 @@ def _c12_call_insight_model(system_prompt, user_prompt, max_tokens, language, t_
         else:
             logger.warning(f"[AI] C12: {_C12_AI_INSIGHT_MODEL} gave no text; falling back to {_C12_AI_FALLBACK_MODEL}")
     return _call_anthropic_api(system_prompt, user_prompt, max_tokens=max_tokens, language=language,
-                               model=_C12_AI_FALLBACK_MODEL, timeout=t_fallback if use_upgraded else (t_main + t_fallback - 1))
+                               model=_C12_AI_FALLBACK_MODEL, timeout=t_fallback if use_upgraded else (t_main + t_fallback - 1),
+                               require_complete=True)  # DD21: never show a cut-off reply
+
+
+_DD21_THINK_HEADROOM = int(os.environ.get('TS_AI_THINK_HEADROOM', '3000') or 3000)   # DD21: tokens left for hidden thinking
+_DD21_INSIGHT_EFFORT = (os.environ.get('TS_AI_INSIGHT_EFFORT', 'low') or '').strip() or None   # DD21: "" = do not send effort
 
 
 # Small per-worker cache so re-opening Progress does not pay for a new summary when nothing changed.
@@ -21033,6 +21740,9 @@ def _c14_fact_lines_en(series, weekdays, n_entries, days):
     if av:
         out.append(f"Average ratings (1-4, higher = better; calm = 5 - anxiety): {av}.")
     out += _c12_pattern_lines_en(series, "Period")
+    if _dd12_recent_series(series) is not None:   # DD13: on long ranges only the recent trend is given, so it cannot contradict the draft
+        out = [l for l in out if not (l.startswith('Period: ') and (' rose by about ' in l or ' fell by about ' in l))]
+    out += _dd12_recent_trend_facts(series)   # DD12: the draft's "lately" lines rest on these (90 / 365-day ranges)
     ex = _c14_extra_facts(series, weekdays)
     for m, b, h in ex['best_profile']:
         out.append(f"Best days vs hardest days: {m} averaged {b} on the best days vs {h} on the hardest days.")
@@ -21108,12 +21818,12 @@ def ai_progress_insights():
         params = db.session.execute(select(SavedParameters).filter(
             SavedParameters.user_id == user_id,
             SavedParameters.date >= end_date - timedelta(days=days),
-            SavedParameters.date <= end_date
+            SavedParameters.date <= end_date + timedelta(days=_DD12_EAST_OF_UTC_SLACK_DAYS)  # DD12: same rows as /api/parameters/progress
         ).order_by(SavedParameters.date)).scalars().all()
         if len(params) < 3 or not (_CC14_AI_INSIGHTS and _C12_INSIGHTS_V2):
             return jsonify({'insights': None, 'ai_generated': False})
         series = _c12_series_from_params(params)
-        weekdays = [p.date.weekday() if hasattr(p.date, 'weekday') else None for p in params]
+        weekdays = [_dd12_weekday(p.date) for p in params]   # DD12: string dates too
         draft = _c12_progress_insights(series, len(params), lang, weekdays)
         facts = _c14_fact_lines_en(series, weekdays, len(params), days)
         system_prompt, user_prompt = _c14_insights_prompts(lang, days, facts, draft)
@@ -21134,6 +21844,71 @@ def ai_progress_insights():
         logger.warning(f"[CC14] AI insights unavailable: {e}")
         return jsonify({'insights': None, 'ai_generated': False})
 # ===================== END CC14 =====================
+
+
+# =====================================================================
+# DD12 (#1 review): Personalized Insights accuracy helpers. Additive; each is used by a one-line hook marked "DD12".
+#   * _DD12_EAST_OF_UTC_SLACK_DAYS: diary dates are the member's LOCAL date, the server clock is UTC. In Israel a
+#     check-in saved between local midnight and 02:00/03:00 is dated "tomorrow" in UTC, so /api/parameters/progress and
+#     /api/ai/insights left it out of the chart, the counts and the insights until UTC caught up. One day of slack on
+#     the upper bound (the same idea F18 uses for members west of UTC). Set to 0 to restore the old bound.
+#   * _dd12_weekday: CC14's weekly rhythm only read real date objects; a 'YYYY-MM-DD' string (the model declares the
+#     column as String) gave None and the rhythm line could never appear. _a8_to_date handles both forms.
+#   * _dd12_recent_trends: "📈 rising in recent days" / "🌧️ dipped lately" compared the two HALVES of the range, so on
+#     90 / 365-day ranges "lately" meant months ago. Above 31 check-ins the trend now uses the latest 28 check-ins;
+#     7 / 30-day ranges are unchanged.
+#   * _dd12_best_repeats_link: the ⭐ "best days had in common" line is dropped when it only names the two areas the 🔗
+#     line already named (minimalism; one finding per idea).
+# =====================================================================
+_DD12_EAST_OF_UTC_SLACK_DAYS = 1
+_DD12_RECENT_WINDOW = 28
+
+
+def _dd12_weekday(d):
+    try:
+        dd = _a8_to_date(d)
+        return dd.weekday() if dd else None
+    except Exception:
+        return None
+
+
+def _dd12_recent_series(series):
+    n = max((len(v) for v in series.values()), default=0)
+    if n <= 31:
+        return None
+    return {m: list(v)[-_DD12_RECENT_WINDOW:] for m, v in series.items()}
+
+
+def _dd12_recent_trends(series, trends):
+    try:
+        recent = _dd12_recent_series(series)
+        return trends if recent is None else _c12_analyze(recent)['trends']
+    except Exception:
+        return trends
+
+
+def _dd12_recent_trend_facts(series):
+    try:
+        recent = _dd12_recent_series(series)
+        if recent is None:
+            return []
+        out = []
+        for m, d in sorted(_c12_analyze(recent)['trends'].items(), key=lambda kv: -abs(kv[1])):
+            if abs(d) >= 0.4:
+                out.append(f"Latest {_DD12_RECENT_WINDOW} check-ins: {m} {'rose' if d > 0 else 'fell'} by about "
+                           f"{abs(d):.1f} points (this is what 'lately' / 'in recent days' refers to).")
+        return out
+    except Exception:
+        return []
+
+
+def _dd12_best_repeats_link(series, link):
+    try:
+        best = {m for m, _b, _h in _c14_extra_facts(series)['best_profile']}
+        return bool(best) and best <= {link[0], link[1]}
+    except Exception:
+        return False
+# ===================== END DD12 (#1) =====================
 
 
 # =====================
@@ -21188,33 +21963,48 @@ def _a92_humanize_ai_text(text, language=None):
     return t
 
 
-def _call_anthropic_api(system_prompt, user_prompt, max_tokens=500, language=None, model=None, timeout=None):  # C12: optional model/timeout (defaults unchanged)
+def _call_anthropic_api(system_prompt, user_prompt, max_tokens=500, language=None, model=None, timeout=None,
+                        effort=None, require_complete=False):  # C12: optional model/timeout; DD21: optional effort / require_complete (defaults unchanged)
     """K4: Helper to call Anthropic API. Returns text response or None on failure.
-    Enhanced with detailed logging for diagnosing preview deployment issues."""
+    Enhanced with detailed logging for diagnosing preview deployment issues.
+    DD21: effort -> output_config.effort (retried once without it if the model rejects the field);
+    require_complete -> a reply cut off by max_tokens (stop_reason "max_tokens") is treated as a failure (None)."""
     if not ANTHROPIC_API_KEY:
         logger.warning("[AI] ANTHROPIC_API_KEY is empty or not set — returning fallback")
         return None
     key_preview = ANTHROPIC_API_KEY[:15] + '...' if len(ANTHROPIC_API_KEY) > 15 else '(short key?)'
     logger.info(f"[AI] Calling Anthropic API: max_tokens={max_tokens}, key_starts_with={key_preview}")
     try:
-        resp = http_requests.post(
-            'https://api.anthropic.com/v1/messages',
-            headers={
-                'Content-Type': 'application/json',
-                'x-api-key': ANTHROPIC_API_KEY,
-                'anthropic-version': '2023-06-01'
-            },
-            json={
+        _dd21_body = {
                 'model': model or 'claude-haiku-4-5-20251001',  # C12: weekly summary passes a higher-level model
                 'max_tokens': max_tokens,
                 'system': (system_prompt or '') + (_A92_AI_STYLE_NOTE_RU if language == 'ru' else _A92_AI_STYLE_NOTE),  # A92 house voice
                 'messages': [{'role': 'user', 'content': user_prompt}]
-            },
-            timeout=timeout or 30  # C12
-        )
+            }
+        if effort:
+            _dd21_body['output_config'] = {'effort': effort}   # DD21: less hidden thinking on models that think by default
+        _dd21_headers = {
+                'Content-Type': 'application/json',
+                'x-api-key': ANTHROPIC_API_KEY,
+                'anthropic-version': '2023-06-01'
+            }
+        resp = http_requests.post('https://api.anthropic.com/v1/messages', headers=_dd21_headers, json=_dd21_body,
+                                  timeout=timeout or 30)  # C12
+        if effort and resp.status_code == 400 and ('effort' in resp.text or 'output_config' in resp.text):
+            _dd21_body.pop('output_config', None)   # DD21: this model does not take effort; ask again without it
+            logger.info("[AI] DD21: model rejected output_config.effort; retrying without it")
+            resp = http_requests.post('https://api.anthropic.com/v1/messages', headers=_dd21_headers, json=_dd21_body,
+                                      timeout=timeout or 30)
         logger.info(f"[AI] Anthropic API responded: status={resp.status_code}, bytes={len(resp.content)}")
         if resp.status_code == 200:
             data = resp.json()
+            if data.get('stop_reason') == 'max_tokens':   # DD21: the reply was cut off by the token limit
+                _dd21_u = data.get('usage') or {}
+                logger.warning(f"[AI] DD21: reply cut off by max_tokens={max_tokens} (model={_dd21_body['model']}, "
+                               f"output_tokens={_dd21_u.get('output_tokens')}); "
+                               + ("discarded" if require_complete else "returned as is"))
+                if require_complete:
+                    return None
             for block in data.get('content', []):
                 if block.get('type') == 'text':
                     logger.info(f"[AI] SUCCESS — received {len(block['text'])} chars of AI text")
@@ -22376,7 +23166,8 @@ def get_week_data(user_id, days=7):
     
     # Create a dict mapping date to params
     params_by_date = {p.date: p for p in params}
-    
+    params_by_date.update({_a8_to_date(p.date): p for p in params if _a8_to_date(p.date) is not None})  # DD12: 'YYYY-MM-DD' strings match too
+
     # Build data for each day
     week_data = []
     current_date = start_date
@@ -22436,6 +23227,57 @@ def calculate_summary(week_data):
     }
 
 
+# =====================================================================
+# DD12 (#3): ONE-MONTH PROGRESS REPORT. The existing Excel / PDF routes take an optional ?period=month: the report then
+# covers the last 30 days (get_week_data already takes a day count) with monthly titles and a monthly_report_* file
+# name. Without the parameter nothing changes (7 days, weekly labels). The e-mail report stays weekly.
+# =====================================================================
+_DD12_MONTH_DAYS = 30
+_DD12_MONTH_TXT = {
+    'en': {'title': 'Monthly Progress Report - Patient', 'weekly_summary': 'Monthly Summary (last 30 days)',
+           'week': 'Last 30 days, from week'},
+    'he': {'title': 'דוח התקדמות חודשי - מטופל', 'weekly_summary': 'סיכום חודשי (30 הימים האחרונים)',
+           'week': '30 הימים האחרונים, משבוע'},
+    'ar': {'title': 'تقرير التقدم الشهري - المريض', 'weekly_summary': 'ملخص شهري (آخر 30 يومًا)',
+           'week': 'آخر 30 يومًا، من الأسبوع'},
+    'ru': {'title': 'Ежемесячный отчет о прогрессе - Пациент', 'weekly_summary': 'Итог за месяц (последние 30 дней)',
+           'week': 'Последние 30 дней, с недели'},
+}
+
+
+def _dd12_is_monthly():
+    try:
+        return (request.args.get('period') or '').strip().lower() == 'month'
+    except Exception:
+        return False
+
+
+def _dd12_report_days():
+    return _DD12_MONTH_DAYS if _dd12_is_monthly() else 7
+
+
+def _dd12_report_t(t, lang):
+    if not _dd12_is_monthly():
+        return t
+    out = dict(t)
+    out.update(_DD12_MONTH_TXT.get(lang, _DD12_MONTH_TXT['en']))
+    return out
+
+
+def _dd12_report_filename(name):
+    return name.replace('weekly_report_', 'monthly_report_', 1) if _dd12_is_monthly() else name
+
+
+# DD21: the e-mail report also takes ?period=month (same 30 days, labels and checks as the monthly Excel / PDF).
+_DD21_MONTH_SUBJECT = {
+    'en': 'Your Monthly Well-Being Report',
+    'he': 'דוח הבריאות החודשי שלך',
+    'ar': 'تقرير صحتك الشهري',
+    'ru': 'Ваш ежемесячный отчет о здоровье',
+}
+# ===================== END DD12 (#3) =====================
+
+
 # =====================
 # EXCEL REPORT GENERATION
 # =====================
@@ -22452,11 +23294,11 @@ def generate_excel_report():
         user_id = session['user_id']
         user = User.query.get(user_id)
         lang = request.args.get('lang', 'en')
-        t = get_report_translations(lang)
-        
-        week_data, start_date, end_date = get_week_data(user_id)
+        t = _dd12_report_t(get_report_translations(lang), lang)   # DD12: monthly labels when ?period=month
+
+        week_data, start_date, end_date = get_week_data(user_id, _dd12_report_days())   # DD12: 7, or 30 for ?period=month
         summary = calculate_summary(week_data)
-        
+
         # Get week number
         week_num = start_date.isocalendar()[1]
         year = start_date.year
@@ -22627,7 +23469,8 @@ def generate_excel_report():
         output.seek(0)
         
         filename = f'weekly_report_{start_date.strftime("%Y%m%d")}_{lang}.xlsx'
-        
+        filename = _dd12_report_filename(filename)   # DD12
+
         return send_file(
             output,
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -22857,13 +23700,14 @@ def generate_pdf_report():
         user_id = session['user_id']
         user = User.query.get(user_id)
         lang = request.args.get('lang', 'en')
-        t = get_report_translations(lang)
-        
-        week_data, start_date, end_date = get_week_data(user_id)
+        t = _dd12_report_t(get_report_translations(lang), lang)   # DD12: monthly labels when ?period=month
+
+        week_data, start_date, end_date = get_week_data(user_id, _dd12_report_days())   # DD12: 7, or 30 for ?period=month
         summary = calculate_summary(week_data)
-        
+
         filename = f'weekly_report_{start_date.strftime("%Y%m%d")}_{lang}.pdf'
-        
+        filename = _dd12_report_filename(filename)   # DD12
+
         # Try WeasyPrint first (better Unicode/RTL support)
         if WEASYPRINT_AVAILABLE:
             try:
@@ -23051,9 +23895,9 @@ def email_report():
         data = request.get_json() or {}
         lang = data.get('lang', 'en')
         recipient = data.get('email', user.email)
-        t = get_report_translations(lang)
-        
-        week_data, start_date, end_date = get_week_data(user_id)
+        t = _dd12_report_t(get_report_translations(lang), lang)   # DD21: monthly labels with ?period=month (as Excel / PDF)
+
+        week_data, start_date, end_date = get_week_data(user_id, _dd12_report_days())   # DD21: 7 days, or 30 with ?period=month
         summary = calculate_summary(week_data)
         
         week_num = start_date.isocalendar()[1]
@@ -23177,7 +24021,9 @@ def email_report():
             'ar': 'تقرير صحتك الأسبوعي',
             'ru': 'Ваш еженедельный отчет о здоровье'
         }
-        
+        if _dd12_is_monthly():   # DD21: monthly subject
+            subject_translations = _DD21_MONTH_SUBJECT
+
         msg = MIMEMultipart('alternative')
         msg['Subject'] = subject_translations.get(lang, subject_translations['en'])
         msg['From'] = os.environ.get('FROM_EMAIL', 'TheraSocial <onboarding@resend.dev>')
@@ -23256,8 +24102,8 @@ def set_parameter_triggers(user_id):
             select(ParameterTrigger).filter_by(
                 watcher_id=watcher_id,
                 watched_id=user_id
-            )
-        ).scalar_one_or_none()
+            ).filter(ParameterTrigger.parameter_name.is_(None))  # DD19: only the checkbox-style row (never a named trigger such as checkin_done)
+        ).scalars().first()  # DD19: was scalar_one_or_none(), a 500 once two such rows existed
 
         if not trigger:
             trigger = ParameterTrigger(
@@ -30514,6 +31360,385 @@ def fix_alerts():
     print("Alerts table fixed.")
 
 
+# =====================================================================================================================
+# DD18 server block (B250). Additive. Remove this block and the one-line hooks marked "DD18" (trigger_processing job,
+# get_alerts, build_triggered_params_from_alerts, send_consolidated_wellness_alert_email) to revert.
+# =====================================================================================================================
+
+# ---- (1) "Completed a check-in" trigger + trigger authorization ----------------------------------------------------
+_DD18_FLAG_PARAMS = (('mood_alert', 'mood'), ('energy_alert', 'energy'), ('sleep_alert', 'sleep_quality'),
+                     ('physical_alert', 'physical_activity'), ('anxiety_alert', 'anxiety'))
+_DD18_SHARE_FIELDS = ('mood', 'energy', 'sleep_quality', 'physical_activity', 'anxiety', 'social_belonging')
+_DD18_CHECKIN_TEXT = ' completed a diary check-in'   # stored alert text: "<username> completed a diary check-in (Nov 28)"
+_DD18_CHECKIN_EMAIL = {
+    'en': 'completed a diary check-in ({day})',
+    'he': 'השלים/ה צ׳ק-אין ביומן ({day})',
+    'ar': 'أكمل/ت تسجيلاً في اليوميات ({day})',
+    'ru': 'сделал(а) отметку в дневнике ({day})',
+}
+
+
+def _dd18_can_see(privacy, circles):
+    """Same rule as the alert producers: private never; class_a / class_b only to members of that circle; public to
+    anyone in at least one of the person's circles. Anything else (missing value) is treated as not shared."""
+    if privacy == 'public':
+        return bool(circles)
+    if privacy in ('class_a', 'class_b'):
+        return privacy in circles
+    return False
+
+
+def _dd18_shares_any(row, circles):
+    """True if at least one filled-in value of this diary row is visible to the watcher's circles."""
+    if row is None:
+        return False
+    for f in _DD18_SHARE_FIELDS:
+        try:
+            if getattr(row, f, None) is not None and _dd18_can_see(getattr(row, f + '_privacy', 'private'), circles):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _dd18_alert_kind(content, username):
+    """Which trigger produced a stored trigger alert, read from its frozen English text, which always starts with the
+    watched member's username: 'no_checkin', 'checkin_done', a parameter name ('mood', ...), or None (unknown shape)."""
+    c = content or ''
+    if not username or not c.startswith(username):
+        return None
+    rest = c[len(username):]
+    if rest.startswith(" hasn't checked in for "):
+        return 'no_checkin'
+    if rest.startswith(_DD18_CHECKIN_TEXT):
+        return 'checkin_done'
+    m = re.match(r"'s ([A-Za-z_]+) has been at ", rest)
+    return m.group(1) if m else None
+
+
+def _dd18_trigger_alert_allowed(watcher_id, alert, ctx, following=None, t42_cache=None):
+    """DD18 (1): may this watcher still receive this stored trigger alert? Yes only while (a) they follow the person,
+    (b) there is no block either way, (c) they are in at least one of the person's circles, (d) a trigger of theirs
+    that produces this kind of alert is still on, and (e) for a parameter alert, the person still shares that
+    parameter with the watcher's circle (for a check-in alert: at least one value). Alert creation already required
+    (c) and (e); this applies the same rules at read and e-mail time, when relationships or settings may have changed.
+    ctx is a per-request dict cache. Fails closed: on an unexpected error the alert is not shown / not e-mailed."""
+    try:
+        src = getattr(alert, 'source_user_id', None)
+        if not src:
+            return True   # not about a member: nothing to check (unchanged behaviour)
+        if '_active' not in ctx:
+            active = {}
+            for t in ParameterTrigger.query.filter_by(watcher_id=watcher_id, is_active=True).all():
+                kinds = active.setdefault(t.watched_id, set())
+                if t.parameter_name:
+                    kinds.add(t.parameter_name)
+                for flag, name in _DD18_FLAG_PARAMS:
+                    if getattr(t, flag, False):
+                        kinds.add(name)
+            blocked = set()
+            for b in BlockedUser.query.filter((BlockedUser.blocker_id == watcher_id) |
+                                              (BlockedUser.blocked_id == watcher_id)).all():
+                blocked.add(b.blocked_id if b.blocker_id == watcher_id else b.blocker_id)
+            ctx['_active'], ctx['_blocked'], ctx['_src'] = active, blocked, {}
+        info = ctx['_src'].get(src)
+        if info is None:
+            u = db.session.get(User, src)
+            if t42_cache is not None and src in t42_cache:
+                recent, circles = t42_cache[src]   # get_alerts' T42 cache: same two lookups, already done
+            else:
+                circles = get_watcher_all_circles(src, watcher_id)
+                recent = SavedParameters.query.filter_by(user_id=src).order_by(SavedParameters.updated_at.desc()).first()
+            follows = (src in following) if following is not None else (
+                Follow.query.filter_by(follower_id=watcher_id, followed_id=src).first() is not None)
+            info = ctx['_src'][src] = (u.username if u else None, set(circles or ()), follows, recent)
+        username, circles, follows, recent = info
+        if src in ctx['_blocked'] or not follows or not circles:
+            return False
+        kind = _dd18_alert_kind(getattr(alert, 'content', ''), username)
+        if kind is None:
+            return True   # unknown wording (very old rows): the connection checks above still apply
+        if kind not in ctx['_active'].get(src, ()):
+            return False  # the member removed (or never had) the trigger that produced this alert
+        if kind == 'no_checkin' or recent is None:
+            return True
+        if kind == 'checkin_done':
+            return _dd18_shares_any(recent, circles)
+        return _dd18_can_see(getattr(recent, kind + '_privacy', 'private'), circles)
+    except Exception as e:
+        try:
+            logger.warning(f"[DD18 AUTH] trigger alert check failed, alert withheld: {type(e).__name__}")
+            db.session.rollback()
+        except Exception:
+            pass
+        return False
+
+
+def _dd18_checkin_email_line(lang, watched_username, day_label):
+    from markupsafe import escape as _dd18_esc
+    tpl = _DD18_CHECKIN_EMAIL.get(lang) or _DD18_CHECKIN_EMAIL['en']
+    line = tpl.replace('{day}', str(_dd18_esc(day_label or ''))) if day_label else tpl.replace(' ({day})', '')
+    return str(_dd18_esc(watched_username)) + ' ' + line
+
+
+def _dd18_process_checkin_done(user_id, param_snapshot):
+    """DD18 (1): run from the trigger_processing job after each diary save. One alert per watcher per diary day."""
+    try:
+        trigs = ParameterTrigger.query.filter_by(watched_id=user_id, parameter_name='checkin_done', is_active=True).all()
+        if not trigs:
+            return
+        watched = db.session.get(User, user_id)
+        day = _a8_to_date((param_snapshot or {}).get('date'))
+        if not watched or day is None:
+            return
+        row = SavedParameters.query.filter_by(user_id=user_id, date=day.isoformat()).first()
+        if row is None:
+            return
+        label = day.strftime('%b %d')
+        content = f"{watched.username}{_DD18_CHECKIN_TEXT} ({label})"
+        to_email = []
+        for trig in trigs:
+            w = trig.watcher_id
+            if not w or w == user_id:
+                continue
+            if not _f18_params_since_armed([row], trig):
+                continue   # F18: saved before this trigger was set
+            circles = get_watcher_all_circles(user_id, w)
+            if not circles or _f7_blocked_either_way(w, user_id):
+                continue
+            if not Follow.query.filter_by(follower_id=w, followed_id=user_id).first():
+                continue   # get_alerts would not show it either
+            if not _dd18_shares_any(row, circles):
+                continue   # nothing of this check-in is shared with this watcher
+            exists = Alert.query.filter(Alert.user_id == w, Alert.alert_type == 'trigger',
+                                        Alert.source_user_id == user_id, Alert.content == content,
+                                        Alert.created_at >= datetime.utcnow() - timedelta(days=300)).first()
+            if exists:
+                continue   # same diary day already reported (edits / re-saves)
+            try:
+                with db.session.begin_nested():   # DD20: one watcher's failed insert no longer drops the others' alerts
+                    _dd20_ok = create_alert_no_email(user_id=w, title=f"Well-Being Alert for {watched.username}",
+                                                     content=content, alert_type='trigger', source_user_id=user_id,
+                                                     alert_category='trigger')
+                if _dd20_ok:
+                    to_email.append(w)
+            except Exception as e:
+                logger.warning(f"[DD18 CHECKIN] alert not created for one watcher: {type(e).__name__}")
+        db.session.commit()
+        for w in to_email:
+            try:
+                watcher = db.session.get(User, w)
+                send_consolidated_wellness_alert_email(
+                    w, watched.username, [{'param_name': 'checkin_done', 'days': 1, 'date_range': label}],
+                    (watcher.preferred_language if watcher else None) or 'en')   # checks email_on_alert itself
+            except Exception as e:
+                logger.warning(f"[DD18 CHECKIN] e-mail not sent: {type(e).__name__}")
+        if to_email:
+            logger.info(f"[DD18 CHECKIN] {len(to_email)} check-in alert(s) created")
+    except Exception as e:
+        logger.error(f"[DD18 CHECKIN] error: {type(e).__name__}: {e}")
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+
+
+# ---- (2) performance, server side ----------------------------------------------------------------------------------
+def _dd18_on(name):
+    return (os.environ.get(name, '1') or '1').strip() != '0'
+
+
+# #P9 LOAD SHEDDING for background polls (DoorDash: shed low-priority work before it can starve the requests members
+#   are waiting on). Only these four polls, only GET, only while this worker's SQLAlchemy pool is >= 85% checked out
+#   (with gunicorn sync workers that never happens, so the rule is inert there). Answer: 503 + Retry-After 15 s; the
+#   page keeps what it shows and asks again later (index.html #P15 backs off and honours Retry-After).
+_DD18_SHED_PATHS = ('/api/alerts', '/api/messages/unread_count', '/api/parameters/check-triggers',
+                    '/api/follow-requests/received')
+_DD18_SHED_RATIO = 0.85
+_dd18_shed_count = [0]
+
+
+def _dd18_shed_background_polls():
+    try:
+        if request.method != 'GET' or request.path not in _DD18_SHED_PATHS or not _dd18_on('TS_DD18_SHED'):
+            return None
+        pool = db.engine.pool
+        if not hasattr(pool, 'checkedout') or not hasattr(pool, 'size'):
+            return None
+        cap = int(pool.size()) + max(int(getattr(pool, '_max_overflow', 0) or 0), 0)
+        if cap <= 0 or int(pool.checkedout()) < cap * _DD18_SHED_RATIO:
+            return None
+        _dd18_shed_count[0] += 1
+        if _dd18_shed_count[0] % 100 == 1:
+            logger.warning(f"[DD18 #P9] DB pool busy ({pool.checkedout()}/{cap}); background polls answered 503 "
+                           f"(total so far {_dd18_shed_count[0]})")
+        r = jsonify({'error': 'Busy, please try again shortly', 'retry_after': 15})
+        r.status_code = 503
+        r.headers['Retry-After'] = '15'
+        return r
+    except Exception:
+        return None
+
+
+# Runs FIRST among the before_request hooks (before any of them touches the database).
+app.before_request_funcs.setdefault(None, []).insert(0, _dd18_shed_background_polls)
+
+
+# #P10 INDEXES for the trigger / alert hot paths, built by the existing DD15 #P5 routine (PostgreSQL, CONCURRENTLY,
+#   advisory lock, non-fatal): the on-save job and the cleanup look up triggers by watched member; duplicate checks
+#   and the DD18 check look up a watcher's trigger alerts per member; T42 / cleanup read a member's newest diary row.
+_DD18_HOT_INDEXES = (
+    ('ix_dd18_ptrig_watched_active', 'parameter_triggers', '(watched_id, is_active)'),
+    ('ix_dd18_alerts_user_type_source', 'alerts', '(user_id, alert_type, source_user_id)'),
+    ('ix_dd18_saved_params_user_updated', 'saved_parameters', '(user_id, updated_at)'),
+)
+_DD15_HOT_INDEXES = tuple(_DD15_HOT_INDEXES) + _DD18_HOT_INDEXES
+
+
+# #P11 GET /api/parameters/check-triggers is read-only (it creates nothing; the page only logs its answer) but runs
+#   several queries per trigger. One answer per member is reused for 60 s; any write by that member clears it.
+_DD18_CT_PATH = '/api/parameters/check-triggers'
+_DD18_CT_TTL = 60.0
+_DD18_CT_CACHE = {}   # user_id -> (time, body bytes)
+_DD18_CT_LOCK = threading.Lock()
+
+
+@app.before_request
+def _dd18_check_triggers_cache_get():
+    try:
+        if not (request.path or '').startswith('/api/'):
+            return None   # DD20: static files and pages never touch the session here
+        uid = session.get('user_id')
+        if not uid or not _dd18_on('TS_DD18_CT_CACHE'):
+            return None
+        if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            with _DD18_CT_LOCK:
+                _DD18_CT_CACHE.pop(uid, None)
+            return None
+        if request.method != 'GET' or request.path != _DD18_CT_PATH:
+            return None
+        hit = _DD18_CT_CACHE.get(uid)
+        if hit and time.time() - hit[0] < _DD18_CT_TTL:
+            request._dd18_ct_hit = True
+            return app.response_class(hit[1], status=200, mimetype='application/json')
+    except Exception:
+        pass
+    return None
+
+
+@app.after_request
+def _dd18_check_triggers_cache_put(response):
+    try:
+        if (request.method == 'GET' and request.path == _DD18_CT_PATH and response.status_code == 200
+                and not getattr(request, '_dd18_ct_hit', False) and not response.direct_passthrough
+                and 'Content-Encoding' not in response.headers
+                and 'json' in (response.content_type or '') and _dd18_on('TS_DD18_CT_CACHE')):
+            uid = session.get('user_id')
+            if uid:
+                with _DD18_CT_LOCK:
+                    if len(_DD18_CT_CACHE) > 500:   # DD20: drop expired answers first (they were kept until 5000 entries)
+                        _dd20_now = time.time()
+                        for _k in [k for k, v in _DD18_CT_CACHE.items() if _dd20_now - v[0] >= _DD18_CT_TTL]:
+                            _DD18_CT_CACHE.pop(_k, None)
+                    if len(_DD18_CT_CACHE) > 5000:
+                        _DD18_CT_CACHE.clear()
+                    _DD18_CT_CACHE[uid] = (time.time(), response.get_data())
+    except Exception:
+        pass
+    return response
+
+
+# #P12 The 5-minute scheduler re-runs every watcher's full streak search (and a duplicate check per pattern) even when
+#   nothing changed. In new_alerts_only mode (duplicates looked up over 300 days) an unchanged input cannot create a
+#   new alert, so a watcher is skipped while this fingerprint is unchanged: their active triggers, the watched
+#   members' diary rows (count + newest save), the circles they hold the watcher in, the watcher's trigger alerts
+#   (count + newest id: a removed alert re-runs), and today's date. Watchers with a no-check-in trigger (date driven)
+#   are never skipped, and everyone gets a full run at least once an hour. daily_reminder mode is never skipped.
+_DD18_SCHED_SEEN = {}   # watcher_id -> (fingerprint after the last full run, time of that run)
+_DD18_SCHED_FULL_EVERY = 3600.0
+_dd18_sched_orig = run_background_trigger_check_for_watcher
+
+
+def _dd18_sched_fingerprint(watcher_id):
+    trs = ParameterTrigger.query.filter_by(watcher_id=watcher_id, is_active=True).all()
+    if not trs:
+        return ('none', datetime.utcnow().date().isoformat())
+    if any(t.parameter_name == 'no_checkin' for t in trs):
+        return None
+    tsig = tuple(sorted((t.id, t.watched_id, t.parameter_name or '', t.trigger_condition or '', str(t.trigger_value),
+                         str(t.consecutive_days), bool(t.mood_alert), bool(t.energy_alert), bool(t.sleep_alert),
+                         bool(t.physical_alert), bool(t.anxiety_alert), str(t.created_at)) for t in trs))
+    watched = sorted({t.watched_id for t in trs})
+    sp = db.session.query(SavedParameters.user_id, func.count(SavedParameters.id), func.max(SavedParameters.updated_at),
+                          func.max(SavedParameters.created_at)).filter(
+        SavedParameters.user_id.in_(watched)).group_by(SavedParameters.user_id).all()
+    cs = db.session.query(Circle.user_id, Circle.circle_type).filter(
+        Circle.user_id.in_(watched), Circle.circle_user_id == watcher_id).all()
+    al = db.session.query(func.count(Alert.id), func.max(Alert.id)).filter(
+        Alert.user_id == watcher_id, Alert.alert_type == 'trigger').first()
+    return (tsig, tuple(sorted((r[0], r[1], str(r[2]), str(r[3])) for r in sp)),
+            tuple(sorted((r[0], r[1] or '') for r in cs)), tuple(al) if al else None,
+            datetime.utcnow().date().isoformat())
+
+
+def _dd18_sched_check_for_watcher(watcher_id):
+    if not _dd18_on('TS_DD18_SCHED_SKIP') or ALERT_EMAIL_MODE != 'new_alerts_only':
+        return _dd18_sched_orig(watcher_id)
+    now = time.time()
+    try:
+        fp = _dd18_sched_fingerprint(watcher_id)
+    except Exception:
+        fp = None
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+    prev = _DD18_SCHED_SEEN.get(watcher_id)
+    if fp is not None and prev and prev[0] == fp and now - prev[1] < _DD18_SCHED_FULL_EVERY:
+        return {'alerts_created': 0, 'duplicates_skipped': 0, 'emails_sent': 0, 'triggered_params_by_user': {},
+                'dd18_skipped': True}
+    result = _dd18_sched_orig(watcher_id)
+    try:
+        fp_after = _dd18_sched_fingerprint(watcher_id) if (isinstance(result, dict) and not result.get('error')) else None
+        if fp_after is not None:
+            if len(_DD18_SCHED_SEEN) > 20000:
+                _DD18_SCHED_SEEN.clear()
+            _DD18_SCHED_SEEN[watcher_id] = (fp_after, now)
+        else:
+            _DD18_SCHED_SEEN.pop(watcher_id, None)
+    except Exception:
+        _DD18_SCHED_SEEN.pop(watcher_id, None)
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+    return result
+
+
+run_background_trigger_check_for_watcher = _dd18_sched_check_for_watcher   # the scheduler looks the name up per call
+
+
+# #P13 Debug-tagged INFO lines (dozens per trigger check, notification-settings read and alert) cost I/O, the F7
+#   e-mail masking pass and log storage on every request. In production they are dropped; warnings and errors are
+#   always kept. TS_DD18_QUIET_LOGS=0 brings them back for debugging.
+class _DD18QuietDebugFilter(logging.Filter):
+    PREFIXES = ('[PJ815 DEBUG]', '[PJ815 PATTERN]', '[NOTIFICATION DEBUG]', '[ALERT EMAIL]', '[ALERT NO EMAIL]',
+                '[TRIGGER PROCESS ASYNC]')
+
+    def filter(self, record):
+        try:
+            if record.levelno > logging.INFO or not _dd18_on('TS_DD18_QUIET_LOGS'):
+                return True
+            return not (isinstance(record.msg, str) and record.msg.startswith(self.PREFIXES))
+        except Exception:
+            return True
+
+
+if is_production:
+    logger.addFilter(_DD18QuietDebugFilter())
+# ===================== END DD18 server block =====================
+
+
 # =====================
 # MAIN INITIALIZATION
 # =====================
@@ -30535,6 +31760,7 @@ def _background_init():
         logger.info(f"[F11 E2EE] mode={(os.environ.get('TS_E2EE_MODE') or 'transitional')} table_ready={_f11_schema_ready} "
                     f"script_present={os.path.isfile(os.path.join(app.static_folder or os.path.join(app.root_path, 'static'), 'js', 'e2ee.js'))}")
         init_database()
+        _dd15_ensure_hot_indexes()  # DD15 (#P5): PostgreSQL only, non-fatal
         with _init_lock:
             _init_complete = True
         logger.info("Background initialization completed successfully")
@@ -30550,6 +31776,7 @@ if __name__ == '__main__':
     ensure_e2ee_schema()  # F11
     ensure_collection_schema()  # F12
     init_database()
+    _dd15_ensure_hot_indexes()  # DD15 (#P5): PostgreSQL only, non-fatal
     migrate_circle_names()
     # data time
 

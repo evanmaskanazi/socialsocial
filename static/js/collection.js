@@ -1,3 +1,18 @@
+// Version B253 (DD21): no content change; ?v bumped B252->B253 in lockstep (DD21 changes are in app.py and index.html: Personalized Insights / Week at a Glance no longer cut off, monthly e-mail report).
+// Version B252 (DD20 = DD19 rev 1): no content change; ?v bumped B251->B252 in lockstep (ROUND RESULT: GREEN (review of DD19 found only minor functional / aesthetic issues; no major or moderate defects; fixes are in app.py and index.html, marked "DD20")).
+// Version B251 (DD19 = DD18 rev 1): no content change; ?v bumped B250->B251 in lockstep (ROUND RESULT: YELLOW (review of DD18 found a small set of moderate issues, none critical; fixed in app.py and index.html, marked "DD19")).
+// Version B250 (DD18): no content change; ?v bumped B249->B250 in lockstep (DD18 changes are in index.html and app.py: "Completed a check-in" trigger, trigger authorization review, performance items #P9-#P16).
+// Version B249 (DD17 = DD16 rev 1): no content change; ?v bumped B248->B249 in lockstep (ROUND RESULT: GREEN (review of DD16 found only minor functional / aesthetic issues; no major or moderate defects); fixes are in index.html and app.py).
+// Version B248 (DD16 = DD15 rev 1): no content change; ?v bumped B247->B248 in lockstep (ROUND RESULT: RED (review of DD15 found a MAJOR defect, fixed here, marked "DD16"); fixes are in index.html and app.py).
+// Version B247 (DD15): TERMINOLOGY only (texts in MSG, 4 languages): the store assets are now called "Personal Digital Assets" (page title,
+//   intro line, empty-world text, note placeholder, shelf counts "1 asset" / "{n} assets", unlock hint; ar/ru gender agreement in two short
+//   texts). No logic, element, id or API call changed. ?v bumped B246->B247 in lockstep.
+// Version B246 (DD14 = DD13 rev 1): no content change; ?v bumped B245->B246 in lockstep.
+// Version B245 (DD13 = DD12 rev 1): no content change; ?v bumped B244->B245 in lockstep.
+// Version B244 (DD12): no content change; ?v bumped B243->B244 in lockstep.
+// Version B243 (DD9 = DD8 rev 1): no content change; ?v bumped B242->B243 in lockstep.
+// Version B242 (DD8 = DD7 rev 1): no content change; ?v bumped B241->B242 in lockstep.
+// Version B241 (DD7): no content change; ?v bumped B240->B241 in lockstep.
 // Version B240 (DD4 = DD3 rev 1): no content change; ?v bumped B239->B240 in lockstep.
 // Version B239 (DD3 = DD2 rev 1): no content change; ?v bumped B238->B239 in lockstep.
 // Version B238 (DD2): no content change; ?v bumped B237->B238 in lockstep.
@@ -41,11 +56,11 @@
     'use strict';
 
     var MSG = {
-        title:      { en: 'Dream Cards', he: 'כרטיסי חלומות', ar: 'بطاقات الأحلام', ru: 'Карточки мечты' },
-        sub:        { en: 'Turn the points from your daily check-ins into cards for the things that inspire you, then build a world that is yours.',
-                      he: 'הפכו את הנקודות מהצ׳ק־אין היומי לכרטיסים של מה שמעורר בכם השראה, ובנו עולם שהוא רק שלכם.',
-                      ar: 'حوّلوا نقاط تسجيل الحضور اليومي إلى بطاقات لما يلهمكم، وابنوا عالمًا خاصًا بكم.',
-                      ru: 'Превращайте очки за ежедневные отметки в карточки того, что вас вдохновляет, и стройте свой собственный мир.' },
+        title:      { en: 'Personal Digital Assets', he: 'נכסים דיגיטליים אישיים', ar: 'الأصول الرقمية الشخصية', ru: 'Личные цифровые активы' },   // DD15: official name
+        sub:        { en: 'Turn the points from your daily check-ins into Personal Digital Assets for the things that inspire you, then build a world that is yours.',
+                      he: 'הפכו את הנקודות מהצ׳ק־אין היומי לנכסים דיגיטליים אישיים של מה שמעורר בכם השראה, ובנו עולם שהוא רק שלכם.',
+                      ar: 'حوّلوا نقاط تسجيل الحضور اليومي إلى أصول رقمية شخصية لما يلهمكم، وابنوا عالمًا خاصًا بكم.',
+                      ru: 'Превращайте очки за ежедневные отметки в личные цифровые активы для того, что вас вдохновляет, и стройте свой собственный мир.' },
         points:     { en: 'points', he: 'נקודות', ar: 'نقطة', ru: 'очков' },
         tab_store:  { en: 'Store', he: 'החנות', ar: 'المتجر', ru: 'Магазин' },
         tab_world:  { en: 'My World', he: 'העולם שלי', ar: 'عالمي', ru: 'Мой мир' },
@@ -60,35 +75,35 @@
         v_aurora:   { en: 'Aurora', he: 'זוהר', ar: 'شفق', ru: 'Сияние' },
         v_gold:     { en: 'Gold', he: 'זהב', ar: 'ذهبي', ru: 'Золото' },
         confirm:    { en: 'Confirm · {n}', he: 'אישור · {n}', ar: 'تأكيد · {n}', ru: 'Да · {n}' },
-        owned:      { en: '✓ Yours', he: '✓ שלך', ar: '✓ لك', ru: '✓ Ваша' },
-        needs_classic: { en: 'Collect the classic card first to unlock this variation.', he: 'אספו קודם את הכרטיס הקלאסי כדי לפתוח את הגרסה הזו.',
-                      ar: 'اجمعوا البطاقة الكلاسيكية أولًا لفتح هذا الإصدار.', ru: 'Сначала соберите классическую карточку, чтобы открыть этот вариант.' },
+        owned:      { en: '✓ Yours', he: '✓ שלך', ar: '✓ لك', ru: '✓ Ваш' },
+        needs_classic: { en: 'Collect the classic version of this asset first to unlock this variation.', he: 'אספו קודם את הגרסה הקלאסית של הנכס כדי לפתוח את הגרסה הזו.',
+                      ar: 'اجمعوا الإصدار الكلاسيكي من هذا الأصل أولًا لفتح هذا الإصدار.', ru: 'Сначала соберите классическую версию этого актива, чтобы открыть этот вариант.' },
         not_enough: { en: '{n} more points needed. Your daily check-in earns 15 to 20.', he: 'חסרות עוד {n} נקודות. הצ׳ק־אין היומי מזכה ב־15 עד 20.',
                       ar: 'تحتاجون إلى {n} نقطة إضافية. يمنحكم تسجيل الحضور اليومي من 15 إلى 20.', ru: 'Нужно ещё {n} очков. Ежедневная отметка даёт от 15 до 20.' },
         collectors1:{ en: 'In 1 member’s world', he: 'בעולם של חבר אחד', ar: 'في عالم عضو واحد', ru: 'В мире 1 участника' },
         collectors: { en: 'In {n} members’ worlds', he: 'בעולמות של {n} חברים', ar: 'في عوالم {n} أعضاء', ru: 'В мирах {n} участников' },
-        first:      { en: 'Be the first to collect it', he: 'היו הראשונים לאסוף אותו', ar: 'كونوا أول من يجمعها', ru: 'Станьте первым, кто её соберёт' },
+        first:      { en: 'Be the first to collect it', he: 'היו הראשונים לאסוף אותו', ar: 'كونوا أول من يجمعه', ru: 'Станьте первым, кто его соберёт' },
         added:      { en: 'Added to your world ✨', he: 'נוסף לעולם שלך ✨', ar: 'أُضيفت إلى عالمك ✨', ru: 'Добавлено в ваш мир ✨' },
         earn_hint:  { en: 'Points come from your daily check-in (15, plus 5 more when you keep a streak).', he: 'נקודות מגיעות מהצ׳ק־אין היומי (15, ועוד 5 כשאתם שומרים על רצף).',
                       ar: 'تأتي النقاط من تسجيل الحضور اليومي (15، و5 إضافية عند المواظبة).', ru: 'Очки начисляются за ежедневную отметку (15 и ещё 5 за серию).' },
         earn_link:  { en: 'Do today’s check-in', he: 'לצ׳ק־אין של היום', ar: 'سجّلوا حضور اليوم', ru: 'Отметиться сегодня' },
-        empty:      { en: 'Your world is still empty. Pick your first card in the store and give it a meaning of your own.',
-                      he: 'העולם שלך עדיין ריק. בחרו את הכרטיס הראשון בחנות ותנו לו משמעות משלכם.',
-                      ar: 'عالمك لا يزال فارغًا. اختاروا بطاقتكم الأولى من المتجر وامنحوها معنى خاصًا بكم.',
-                      ru: 'Ваш мир пока пуст. Выберите первую карточку в магазине и придайте ей свой смысл.' },
+        empty:      { en: 'Your world is still empty. Pick your first Personal Digital Asset in the store and give it a meaning of your own.',
+                      he: 'העולם שלך עדיין ריק. בחרו את הנכס הדיגיטלי האישי הראשון שלכם בחנות ותנו לו משמעות משלכם.',
+                      ar: 'عالمك لا يزال فارغًا. اختاروا أول أصل رقمي شخصي لكم من المتجر وامنحوه معنى خاصًا بكم.',
+                      ru: 'Ваш мир пока пуст. Выберите в магазине свой первый личный цифровой актив и придайте ему свой смысл.' },
         go_store:   { en: 'Open the store', he: 'לחנות', ar: 'افتحوا المتجر', ru: 'В магазин' },
         shelf_main: { en: 'My first shelf', he: 'המדף הראשון שלי', ar: 'رفّي الأول', ru: 'Моя первая полка' },
         shelf_label:{ en: 'Shelf', he: 'מדף', ar: 'الرف', ru: 'Полка' },
         shelf_new:  { en: '+ New shelf…', he: '+ מדף חדש…', ar: '+ رف جديد…', ru: '+ Новая полка…' },
         shelf_ph:   { en: 'Name your shelf (e.g. Big dreams)', he: 'שם למדף (למשל: חלומות גדולים)', ar: 'سمّوا الرف (مثلًا: أحلام كبيرة)', ru: 'Название полки (например, Большие мечты)' },
         move:       { en: 'Move', he: 'העברה', ar: 'نقل', ru: 'Переместить' },
-        note_ph:    { en: 'What does this card mean to you?', he: 'מה הכרטיס הזה אומר לך?', ar: 'ماذا تعني لك هذه البطاقة؟', ru: 'Что для вас значит эта карточка?' },
+        note_ph:    { en: 'What does this asset mean to you?', he: 'מה הנכס הזה אומר לך?', ar: 'ماذا يعني لك هذا الأصل؟', ru: 'Что для вас значит этот актив?' },
         saved:      { en: 'Saved', he: 'נשמר', ar: 'تم الحفظ', ru: 'Сохранено' },
         earlier:    { en: 'Move earlier', he: 'הזזה קדימה', ar: 'نقل إلى الأمام', ru: 'Переместить раньше' },
         later:      { en: 'Move later', he: 'הזזה אחורה', ar: 'نقل إلى الخلف', ru: 'Переместить позже' },
         err:        { en: 'Something went wrong. Please try again.', he: 'משהו השתבש. נסו שוב.', ar: 'حدث خطأ ما. حاولوا مرة أخرى.', ru: 'Что-то пошло не так. Попробуйте ещё раз.' },
-        cards_1:    { en: '1 card', he: 'כרטיס אחד', ar: 'بطاقة واحدة', ru: 'Карточек: 1' },
-        cards_n:    { en: '{n} cards', he: '{n} כרטיסים', ar: '{n} بطاقات', ru: 'Карточек: {n}' }
+        cards_1:    { en: '1 asset', he: 'נכס אחד', ar: 'أصل واحد', ru: 'Активов: 1' },
+        cards_n:    { en: '{n} assets', he: '{n} נכסים', ar: '{n} أصول', ru: 'Активов: {n}' }
     };
     function lang() {
         try { if (window.i18n && window.i18n.getCurrentLanguage) { var l = window.i18n.getCurrentLanguage(); if (MSG.title[l]) return l; } } catch (_) {}
