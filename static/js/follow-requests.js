@@ -1,3 +1,12 @@
+// Version B252 (DD20 = DD19 rev 1): no content change; ?v bumped B251->B252 in lockstep (ROUND RESULT: GREEN (review of DD19 found only minor functional / aesthetic issues; no major or moderate defects; fixes are in app.py and index.html, marked "DD20")).
+// Version B251 (DD19 = DD18 rev 1): no content change; ?v bumped B250->B251 in lockstep (ROUND RESULT: YELLOW (review of DD18 found a small set of moderate issues, none critical; fixed in app.py and index.html, marked "DD19")).
+// Version B250 (DD18): no content change; ?v bumped B249->B250 in lockstep (DD18 changes are in index.html and app.py: "Completed a check-in" trigger, trigger authorization review, performance items #P9-#P16).
+// Version B249 (DD17 = DD16 rev 1): no content change; ?v bumped B248->B249 in lockstep (ROUND RESULT: GREEN (review of DD16 found only minor functional / aesthetic issues; no major or moderate defects); fixes are in index.html and app.py).
+// Version B248 (DD16 = DD15 rev 1): no content change; ?v bumped B247->B248 in lockstep (ROUND RESULT: RED (review of DD15 found a MAJOR defect, fixed here, marked "DD16"); fixes are in index.html and app.py).
+// Version B247 (DD15): ONE line (#P7, marked DD15): the page-load fetch of /api/follow-requests/received for badge updates now runs only when a badge element
+//   (#follow-requests-badge or .nav-follow-badge) is on the page. No page has one today (index.html loads this file without the badge or the
+//   container), so the request was fetched and never shown. sendFollowRequest / accept / reject are unchanged. ?v bumped B246->B247.
+// Version B246 (DD14 = DD13 rev 1): no content change; ?v bumped in lockstep (B205->B246; header lines for B206-B245 were not added, the code is unchanged since B205). Checked with the DD14 pages on PostgreSQL in Chrome (phone emulation) and WebKitGTK.
 // Version B205 (F6): no content change; ?v bumped B204->B205 in lockstep.
 // Version B204 (A94): no content change; ?v bumped B203->B204 in lockstep. Checked against the
 //   new strict CSP: every inline handler this file builds is picked up by app.py's handler
@@ -458,7 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Auto-initialize if container exists
     if (document.getElementById('follow-requests-container')) {
         followRequestsManager.init();
-    } else {
+    } else if (document.getElementById('follow-requests-badge') || document.querySelector('.nav-follow-badge')) {   // DD15 (#P7): only when a badge exists to update
         // Still load for badge updates
         followRequestsManager.loadRequests();
     }

@@ -1,3 +1,17 @@
+// Version B252 (DD20 = DD19 rev 1): no content change; ?v bumped B251->B252 in lockstep (ROUND RESULT: GREEN (review of DD19 found only minor functional / aesthetic issues; no major or moderate defects; fixes are in app.py and index.html, marked "DD20")).
+// Version B251 (DD19 = DD18 rev 1): no content change; ?v bumped B250->B251 in lockstep (ROUND RESULT: YELLOW (review of DD18 found a small set of moderate issues, none critical; fixed in app.py and index.html, marked "DD19")).
+// Version B250 (DD18): no content change; ?v bumped B249->B250 in lockstep (DD18 changes are in index.html and app.py: "Completed a check-in" trigger, trigger authorization review, performance items #P9-#P16).
+// Version B249 (DD17 = DD16 rev 1): no content change; ?v bumped B248->B249 in lockstep (ROUND RESULT: GREEN (review of DD16 found only minor functional / aesthetic issues; no major or moderate defects); fixes are in index.html and app.py).
+// Version B248 (DD16 = DD15 rev 1): no content change; ?v bumped B247->B248 in lockstep (ROUND RESULT: RED (review of DD15 found a MAJOR defect, fixed here, marked "DD16"); fixes are in index.html and app.py).
+// Version B247 (DD15): TERMINOLOGY: the four values of nav.dream_cards now read "Personal Digital Assets" (he: נכסים דיגיטליים אישיים,
+//   ar: الأصول الرقمية الشخصية, ru: Личные цифровые активы), the official name of the store assets. Key name unchanged; nothing else changed.
+//   ?v bumped B246->B247 in lockstep (app.py DD15 also appends this file's content hash to ?v at serve time).
+// Version B246 (DD14 = DD13 rev 1): no content change; ?v bumped B245->B246 in lockstep.
+// Version B245 (DD13 = DD12 rev 1): no content change; ?v bumped B244->B245 in lockstep.
+// Version B244 (DD12): no content change; ?v bumped B243->B244 in lockstep.
+// Version B243 (DD9 = DD8 rev 1): no content change; ?v bumped B242->B243 in lockstep.
+// Version B242 (DD8 = DD7 rev 1): no content change; ?v bumped B241->B242 in lockstep.
+// Version B241 (DD7): no content change; ?v bumped B240->B241 in lockstep.
 // Version B240 (DD4 = DD3 rev 1): no content change; ?v bumped B239->B240 in lockstep.
 // Version B239 (DD3 = DD2 rev 1): no content change; ?v bumped B238->B239 in lockstep.
 // Version B238 (DD2): no content change; ?v bumped B237->B238 in lockstep.
@@ -1196,7 +1210,7 @@ const translations = {
 'invite.find_people': 'Find People to Connect With',
 'invite.link_copied': 'Invite link copied to clipboard!',
 'nav.invite': 'Invite',
-'nav.dream_cards': 'Dream Cards',  // B207 (F12)
+'nav.dream_cards': 'Personal Digital Assets',  // B207 (F12); DD15: official name
 'invite.title': 'Invite Friends to Your Well-Being Journey',
 'invite.your_link': 'Your Personal Invite Link',
 'invite.link_description': 'Share this link with friends and family so they can join your well-being journey',
@@ -2667,7 +2681,7 @@ const translations = {
 'invite.find_people': 'מצא אנשים לעקוב אחריהם',
 'invite.link_copied': 'קישור ההזמנה הועתק ללוח!',
 'nav.invite': 'הזמן',
-'nav.dream_cards': 'כרטיסי חלומות',  // B207 (F12)
+'nav.dream_cards': 'נכסים דיגיטליים אישיים',  // B207 (F12); DD15: official name
 'invite.title': 'הזמן חברים למסע האישי שלך',
 'invite.your_link': 'קישור ההזמנה האישי שלך',
 'invite.link_description': 'שתף קישור זה עם חברים ומשפחה כדי שיוכלו לעקוב אחר המסע האישי שלך',
@@ -4181,7 +4195,7 @@ const translations = {
 'invite.find_people': 'ابحث عن أشخاص للتواصل',
 'invite.link_copied': 'تم نسخ رابط الدعوة إلى الحافظة!',
 'nav.invite': 'دعوة',
-'nav.dream_cards': 'بطاقات الأحلام',  // B207 (F12)
+'nav.dream_cards': 'الأصول الرقمية الشخصية',  // B207 (F12); DD15: official name
 'invite.title': 'ادعُ الأصدقاء إلى رحلة رفاهيتك',
 'invite.your_link': 'رابط الدعوة الشخصي الخاص بك',
 'invite.link_description': 'شارك هذا الرابط مع الأصدقاء والعائلة حتى يتمكنوا من متابعة رحلة رفاهيتك',
@@ -6003,7 +6017,7 @@ const translations = {
 'invite.find_people': 'Найти людей для связи',
 'invite.link_copied': 'Ссылка для приглашения скопирована в буфер обмена!',
 'nav.invite': 'Пригласить',
-'nav.dream_cards': 'Карточки мечты',  // B207 (F12)
+'nav.dream_cards': 'Личные цифровые активы',  // B207 (F12); DD15: official name
 'invite.title': 'Пригласите друзей в ваше путешествие к благополучию',
 'invite.your_link': 'Ваша личная ссылка для приглашения',
 'invite.link_description': 'Поделитесь этой ссылкой с друзьями и семьей, чтобы они могли следить за вашим путешествием к благополучию',
