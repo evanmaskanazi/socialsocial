@@ -1,4 +1,140 @@
 <!DOCTYPE html>
+<!-- TheraSocial Version B252 (DD20 = DD19 rev 1) -->
+<!-- B252 (DD19 rev 1) - ROUND RESULT: GREEN ✓ (review of DD19 found only minor functional / aesthetic issues; no major or
+     moderate defects). Fixes marked "DD20":
+     MINOR (aesthetic): an Add Trigger window left open during a language switch now relabels the "Completed a check-in"
+       choice and its note in the new language (inside script#ts-dd18-index-script).
+     Server-side minor fixes are in app.py (see its DD20 header).
+     CACHE-BUST: every live JS ?v and every DD18 preload link bumped B251 to B252; app.py _A92_ASSET_VERSION = 'B252'
+     (plus the per-file content hash). -->
+<!-- TheraSocial Version B251 (DD19 = DD18 rev 1) -->
+<!-- B251 (DD18 rev 1) - ROUND RESULT: YELLOW (review of DD18 found a small set of moderate issues, none critical; fixed,
+     marked "DD19"). The moderate ones are server-side (see app.py DD19 header: the older checkbox trigger form could answer
+     500 or overwrite a named trigger; member names containing a parameter word were misread by the privacy checks; the
+     per-save cleanup could delete alerts about a different member with a similar name).
+     MINOR (here, DD18 #P15): after a poll back-off, a different member signing in on the same tab could still get the
+       quiet "busy" answers until the back-off ran out; a successful write (signing in included) now ends the back-off.
+     CACHE-BUST: every live JS ?v and every DD18 preload link bumped B250 to B251; app.py _A92_ASSET_VERSION = 'B251'
+     (plus the per-file content hash). -->
+<!-- TheraSocial Version B250 (DD18) -->
+<!-- B250 (DD18): additive. Everything new is marked "DD18" (grep DD18); no existing line is edited. One line is added
+     inside loadTriggersForUser's translateTrigger (marked DD18) so the new trigger is listed by its name.
+     (1) NEW OPTIONAL TRIGGER "Completed a check-in": a new choice in the member's Add Trigger window (same window, same
+         POST /api/triggers). It needs no condition, value or days; a short note explains it. The alert reads
+         "<name> completed a diary check-in (date)" in the member's language (script#ts-dd18-index-script at the end of
+         the page). Who may receive it, and the trigger authorization review, are server-side (app.py DD18 header).
+     (2) PERFORMANCE, client side (head block script#ts-dd18-net, after the DD15 head block):
+         #P14 EARLY FETCH: the page's large scripts (i18n.js, e2ee.js, parameters-social.js, circles-messages.js,
+              feed-updates.js) and Chart.js are requested from the head (link rel=preload with this request's CSP
+              nonce) instead of when the parser reaches them deep in the page (Airbnb's early-flush / preload idea).
+         #P15 POLL BACK-OFF: after a 5xx / 429 / network failure of a background poll, the same poll is answered here
+              (last good answer, else a quiet 503) for 15 s doubling to 5 min with jitter, or the server's Retry-After;
+              the first success ends it. Stops the existing 2 quick retries per poll from piling onto a struggling
+              server (DoorDash's retry-storm lesson). Pairs with app.py #P9.
+         #P16 DATA-SAVER / 2G: when the browser reports Save-Data or a 2G connection, a background poll reuses its last
+              good answer for up to 60 s even while the tab is visible. Any POST / PUT / PATCH / DELETE clears it.
+     CACHE-BUST: every live JS ?v bumped B249 to B250; app.py _A92_ASSET_VERSION = 'B250' (plus the per-file content
+     hash, which also rewrites the preload links, so they always match the script tags). -->
+<!-- TheraSocial Version B249 (DD17 = DD16 rev 1) -->
+<!-- B249 (DD16 rev 1) - ROUND RESULT: GREEN ✓ (review of DD16 found only minor functional / aesthetic issues; no major or moderate defects). Fixes inside the DD15 block, marked "DD17":
+     MINOR (R1): a message notice whose sender name cannot be read opens the Messages list instead of an "Error" toast
+       (loadMessages needs a name; current message notices always carry one).
+     MINOR (R2, aesthetic): the X's keyboard focus ring is drawn inside it (the row's content-visibility clipped it).
+     MINOR (R3): the X's screen-reader label follows a language switch for rows already shown.
+     Re-checked, no change needed: the strict-CSP handler bridge resolves dismissAlert by name at click time, so the DD15
+     wrapper is always used; the DD16 RTL rule outranks F18 (specificity 1,3,0 vs 0,3,0, both !important).
+     app.py (minor, see its header): weak ETag on gzip copies; defensive X-Sendfile skip.
+     CACHE-BUST: every live JS ?v bumped B248 to B249; app.py _A92_ASSET_VERSION = 'B249' (plus the per-file content hash). -->
+<!-- TheraSocial Version B248 (DD16 = DD15 rev 1) -->
+<!-- B248 (DD15 rev 1) - ROUND RESULT: RED 🚨 (review of DD15 found a MAJOR defect, fixed here, marked "DD16"). All fixes are inside the DD15 blocks, marked "DD16".
+     MAJOR (F1): in Hebrew and Arabic the notification X stretched across the whole row (DD15's right:2px !important beat
+       F18's right:auto, while F18's left:8px still applied), so ANY click on a notification removed it, the exact behaviour
+       #1 had to stop, and the X covered the text. The X now sits at the reading end (left in RTL) with room reserved.
+     MODERATE (F3): the X is now the only way to remove a notification, but dismissAlert() synced only the two alerts
+       lists: a notification removed on desktop stayed in the phone list, an emptied notifications list was left blank,
+       and the phone badge was recounted from alerts only. The DD15 wrapper now syncs all four lists, shows the empty
+       text and recounts the badges; it is installed at load, so the first X already benefits.
+     MINOR (F4): the header row may wrap at any desktop width (longer official label in Russian / Hebrew).
+     MINOR (F6): the X is keyboard reachable (role=button, tabindex, aria-label in 4 languages, Enter / Space).
+     Server fix (F2, MODERATE) is in app.py: a hashed script URL that the answering instance cannot vouch for (rolling
+       deploy) is sent no-cache instead of being kept a week.
+     CACHE-BUST: every live JS ?v bumped B247 to B248; app.py _A92_ASSET_VERSION = 'B248' (plus the per-file content hash). -->
+<!-- TheraSocial Version B247 (DD15) -->
+<!-- B247 (DD15): additive. Everything new is marked "DD15" (grep DD15); no existing function body is edited.
+     (1) TERMINOLOGY: the store assets are officially "Personal Digital Assets": the built-in text of the two
+         nav.dream_cards links and the welcome-gift card texts (4 languages; i18n.js carries the translated nav label).
+     (1) CLICKABLE NOTIFICATIONS: an alert / notification opens the content it is about and is NOT removed by that click;
+         only its X removes it. Two attribute lines (data-ts-*) in loadAlerts() and loadHomeAlerts() plus
+         script#ts-dd15-index-script at the end of the page (see that block for the destinations).
+     (2) PERFORMANCE, client side: #P6 in-flight sharing of identical GET /api/ requests, #P7 background-tab relief for
+         the polls, #P8 Chart.js CDN preconnect + content-visibility for long alert lists (head block script#ts-dd15-net and
+         style#ts-dd15-index). Server-side items #P1-#P5 are in app.py (DD15 server block).
+     CACHE-BUST: every live JS ?v bumped B246 to B247; app.py _A92_ASSET_VERSION = 'B247'; app.py DD15 #P1 also appends
+     each file's content hash at serve time (?v=B247.hash), so a changed JS file always gets a new URL. -->
+<!-- TheraSocial Version B246 (DD14 = DD13 rev 1) -->
+<!-- B246 (DD13 rev 1) - ROUND RESULT: GREEN ✓ (review of DD13 found only minor / aesthetic issues; no major or moderate
+     defects). MINOR (aesthetic): in Hebrew and Arabic the welcome-gift card text showed "TheraSocial!" and the points in
+     scrambled order (browser bidi reordering); the brand name is now in Unicode isolates and the Hebrew sentence puts the
+     number between Hebrew words (TXT.gbody he/ar, marked "DD14"). No logic changed.
+     CACHE-BUST: every live JS ?v bumped B245 to B246; app.py _A92_ASSET_VERSION = 'B246'. -->
+<!-- TheraSocial Version B245 (DD13 = DD12 rev 1) -->
+<!-- B245 (DD12 rev 1) - ROUND RESULT: YELLOW (review of DD12 found a small set of moderate issues, none critical; fixed here,
+     all inside script#ts-dd12-index-script, marked "DD13"). (1) MODERATE: if /api/welcome-gift kept failing (server trouble,
+     expired session) the page asked again every 15 s per open tab; failures now back off 5 / 10 / 15 min, at most 3 per page.
+     (2) MINOR: the gift card could still appear after signing out, or for a different member who signed in on the same tab,
+     while it waited for the first-visit pop-ups; it now checks the member and the dashboard before showing. (3) MINOR: the
+     Profile points card shows the new balance right away. (4) MINOR: coming back to the app called loadAlerts() twice (an
+     existing handler already does it); the DD12 handler now refreshes only the Home list and the Messages count.
+     CACHE-BUST: every live JS ?v bumped B244 to B245; app.py _A92_ASSET_VERSION = 'B245'. -->
+<!-- TheraSocial Version B244 (DD12) -->
+<!-- B244 (DD12): additive; grep "DD12". (1) Review: Personalized Insights, private-message privacy and the C12 threshold fix
+     were re-checked; the insight fixes are server-side (see app.py DD12 header), nothing changed here for them.
+     (2) "Scientific References" button at the bottom of the signed-out page (a#tsDd12RefsBtn, after Contact Us) opens the
+     public /references page. (3) One-month report: a note and two buttons under "Generate Report" (#tsDd12MonthBtns) download
+     the Excel / PDF report for the last 30 days (?period=month); the weekly buttons are unchanged. (4) Welcome gift card
+     (POST /api/welcome-gift, 500 points once for new members). (5) Phones: fresh Notifications / Messages counts on return,
+     finger-friendly chart tooltips and a compact legend, Progress remembers its range, pop-ups fit the visible screen.
+     All in style#ts-dd12-index / script#ts-dd12-index-script at the end of the page, plus the two small markup additions.
+     CACHE-BUST: every live JS ?v bumped B243 to B244; app.py _A92_ASSET_VERSION = 'B244'. -->
+<!-- TheraSocial Version B243 (DD9 = DD8 rev 1) -->
+<!-- B243 (DD8 rev 1) - ROUND RESULT: GREEN ✓ (review of DD8 found no major, moderate or minor defects; this round adds three
+     small features). All edits inside the DD7 block (style#ts-dd7-index / script#ts-dd7-index-script; grep "DD9").
+     (1) While "Your Week at a Glance" is switched off, the AI summary is not requested (loadAIWeeklySummary is wrapped; the
+         Refresh button, forceRefresh === true, still works). Switching the card back on loads it right away.
+     (2) Streak milestones (7, 14, 30, 50, 100, 150, 200, 250, 300, 365, then every 100): on the day one is reached, one calm
+         thank-you notice and a soft glow on the streak badge (no glow with reduced motion); once per milestone, per member.
+     (3) Offline check-in from Home: a quick check-in or "Set for today" tap made with no connection is kept on this device
+         (localStorage ts_dd9_offq_<member>), shown on the card at once, and sent by itself when the connection returns (the
+         same POST /api/parameters the online tap makes). A newer online tap for the same day and measure replaces it; a tap
+         left waiting more than 12 hours is dropped, so an old value never overwrites a newer diary entry.
+     New texts in English, Hebrew, Arabic and Russian. No server change in this round except the cache version.
+     CACHE-BUST: every live JS ?v bumped B242 to B243; app.py _A92_ASSET_VERSION = 'B243'. -->
+<!-- TheraSocial Version B242 (DD8 = DD7 rev 1) -->
+<!-- B242 (DD7 rev 1) - ROUND RESULT: GREEN ✓ (review of DD7 found only minor / aesthetic issues; no major or moderate defects).
+     All edits inside the DD7 block (style#ts-dd7-index / script#ts-dd7-index-script; grep "rev 1").
+     MINOR: (1) the room kept for the "Show" switch beside the card title was a fixed 104px; in Russian ("Показывать") the
+     switch is about 140px wide and could touch a long title. The title now keeps clear by the switch's measured width,
+     re-measured when Home or Progress opens. (2) Add to Home Screen tip: when Chrome offers installing only after the tip
+     is already shown, the tip now switches to the one-tap "Add" button; it also follows a language change; one shared
+     "installed" listener instead of one per tip. (3) The dashboard watcher refreshes only when the dashboard really
+     shows or hides (debounced). (4) "Last check-in" line is no longer a live region (screen readers re-announced it on
+     every refresh). Server (app.py): the consolidated check-in e-mail lists the lines in a calm slate box instead of the
+     amber warning box, matching the non-alarming wording.
+     CACHE-BUST: every live JS ?v bumped B241 to B242; app.py _A92_ASSET_VERSION = 'B242'. -->
+<!-- TheraSocial Version B241 (DD7) -->
+<!-- B241 (DD7): additive block style#ts-dd7-index + script#ts-dd7-index-script at the end of the page, plus four one-line
+     hooks that call into it only when it is present (grep "DD7"): loadHomeSummary (score beside each emoji, "Last check-in"
+     day), the A31 connections row (score beside each emoji; the anxiety / calmness emoji now follows the label shown, it
+     used the mood faces on the raw anxiety value), DD2 phone Back (closes the "Set for today" popup first).
+     (1) About (signed out) is drawn at the exact size of the Support button, on every screen width.
+     (2) On/off switch for "Recommendations for Today" (Home) and "Your Week at a Glance" (Progress): the Dark Mode switch, in
+         the card's top corner, immediate, remembered per member on this device; an off card keeps its title and switch so it
+         is turned back on in place. Mirrored under Settings > Account > Appearance. SWITCHES_ON = false undoes it in one line.
+     (3) Numbers beside emojis on the 1 to 4 scale of each measure (status cards, connections list, quick check-in, Set for today).
+     (4) Well-being alert wording, display only (stored text and server matching unchanged): factual and calm, 4 languages.
+     (5) Phones: pull to refresh on Home, "Last check-in" day, VoiceOver / TalkBack labels on score cards and emoji buttons,
+         password manager hints (autocomplete + passwordrules), a one-time Add to Home Screen tip.
+     CACHE-BUST: every live JS ?v bumped B240 to B241; app.py _A92_ASSET_VERSION = 'B241'. -->
 <!-- TheraSocial Version B240 (DD4 = DD3 rev 1) -->
 <!-- B240 (DD3 rev 1) - ROUND RESULT: GREEN ✓ (review of DD3 found only minor issues; no major or moderate defects).
      All edits inside the DD2 block (script#ts-dd2-index-script). Reviewed this round, no change needed: no shared JS file
@@ -1050,10 +1186,170 @@
          so the public pages can be discovered and listed. Google only ever sees the logged-out
          view of "/", so the private app and personal data are never exposed. -->
     <meta name="robots" content="index, follow">
-   <script src="/static/js/utilities.js?v=B240"></script>
+    <!-- ===================== DD15 (B247) #P6 #P7 #P8: network relief, additive. Remove this block to revert. =====
+         #P6 IN-FLIGHT REQUEST SHARING: when several parts of the page ask for the same same-origin GET /api/... at the same
+             moment (e.g. the Alerts list and the Home preview both load /api/alerts), only one request goes to the server
+             and each caller gets its own copy of the answer (Response.clone). Only while that request is on the wire:
+             nothing is cached afterwards. Requests with a body, an AbortSignal, keepalive, Request objects, other origins
+             and every non-GET method pass straight through. (Request coalescing, as in DoorDash's cache-stampede work.)
+         #P7 BACKGROUND-TAB RELIEF: while the tab is hidden, the background polls (the same list as app.py
+             _F15_BACKGROUND_PATHS) reuse their last successful answer for up to 2 minutes instead of asking the server
+             again. As soon as the tab is visible every request goes to the server as before (the existing on-return
+             handlers refresh at once). Any POST / PUT / PATCH / DELETE clears the reused answers (sign-out included).
+         #P8 (part): preconnect to the Chart.js CDN so its DNS + TLS handshake overlaps page parsing (Airbnb's early-flush
+             goal of letting the browser start on external resources sooner). No crossorigin attribute on purpose: the
+             Chart.js script tag is a plain (no-cors) request and must reuse this connection. -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <script id="ts-dd15-net">
+    (function () {
+        'use strict';
+        if (window.__tsDd15Net || typeof window.fetch !== 'function' || typeof Map === 'undefined' || typeof URL === 'undefined') return;
+        window.__tsDd15Net = true;
+        var origFetch = window.fetch;
+        var inflight = new Map();   // #P6: key -> Promise<Response>, only while on the wire
+        var lastGood = new Map();   // #P7: key -> { t, r } last 200 answer of a background poll
+        var BG = ['/api/alerts', '/api/messages/unread_count', '/api/auth/session', '/api/parameters/check-triggers',
+                  '/api/follow-requests/received', '/api/circles', '/api/following'];   // = app.py _F15_BACKGROUND_PATHS
+        var HIDDEN_REUSE_MS = 120000;
+        var stats = { shared: 0, hiddenReused: 0 };
+        window.__tsDd15NetStats = stats;   // read-only counters, for checking in the console
+
+        function isBg(path) { for (var i = 0; i < BG.length; i++) { if (path.indexOf(BG[i]) === 0) return true; } return false; }
+        function headerSig(h) {
+            if (!h) return '';
+            var out = [];
+            if (typeof Headers !== 'undefined' && h instanceof Headers) h.forEach(function (v, k) { out.push(k.toLowerCase() + ':' + v); });
+            else if (Array.isArray(h)) h.forEach(function (p) { out.push(String(p[0]).toLowerCase() + ':' + p[1]); });
+            else if (typeof h === 'object') Object.keys(h).forEach(function (k) { out.push(k.toLowerCase() + ':' + h[k]); });
+            else return null;
+            return out.sort().join('\n');
+        }
+        function pass(args) { return origFetch.apply(window, args); }
+
+        window.fetch = function (input, init) {
+            var args = arguments;
+            try {
+                if (typeof input !== 'string' && !(input instanceof URL)) return pass(args);   // Request objects: untouched
+                var method = String((init && init.method) || 'GET').toUpperCase();
+                if (method !== 'GET') {
+                    if (method !== 'HEAD' && method !== 'OPTIONS') lastGood.clear();
+                    return pass(args);
+                }
+                if (init && (init.body != null || init.signal || init.keepalive || init.cache === 'only-if-cached')) return pass(args);
+                var u = new URL(String(input), location.href);
+                if (u.origin !== location.origin || u.pathname.indexOf('/api/') !== 0) return pass(args);
+                var hs = headerSig(init && init.headers);
+                if (hs === null) return pass(args);
+                var key = u.pathname + u.search + '\n' + ((init && init.credentials) || '') + '\n' + hs;
+                var bg = isBg(u.pathname);
+                if (bg && document.visibilityState === 'hidden') {
+                    var lg = lastGood.get(key);
+                    if (lg && Date.now() - lg.t < HIDDEN_REUSE_MS) { stats.hiddenReused++; return Promise.resolve(lg.r.clone()); }
+                }
+                var p = inflight.get(key);
+                if (p) { stats.shared++; return p.then(function (r) { return r.clone(); }); }
+                p = pass(args);
+                inflight.set(key, p);
+                var done = function () { if (inflight.get(key) === p) inflight.delete(key); };
+                p.then(function (r) {
+                    done();
+                    try { if (bg && r && r.status === 200 && !r.redirected) lastGood.set(key, { t: Date.now(), r: r.clone() }); } catch (_) {}
+                }, done);
+                return p.then(function (r) { return r.clone(); });
+            } catch (_) {
+                return pass(args);
+            }
+        };
+    })();
+    </script>
+    <!-- ===================== END DD15 head block ===================== -->
+    <!-- ===================== DD18 (B250) #P14 #P15 #P16: early fetch + poll back-off, additive. Remove this block to revert.
+         The preload URLs are the same as the script tags further down (the server rewrites both ?v values the same way),
+         so the browser uses one download for each. The nonce lets them pass the strict CSP. -->
+    <link rel="preload" as="script" href="/static/js/i18n.js?v=B252" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/e2ee.js?v=B252" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/parameters-social.js?v=B252" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/circles-messages.js?v=B252" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/feed-updates.js?v=B252" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" nonce="{{ csp_nonce }}">
+    <script id="ts-dd18-net">
+    (function () {
+        'use strict';
+        if (window.__tsDd18Net || typeof window.fetch !== 'function' || typeof Map === 'undefined' ||
+            typeof URL === 'undefined' || typeof Response === 'undefined') return;
+        window.__tsDd18Net = true;
+        var inner = window.fetch;   // the DD15 wrapper (sharing + hidden-tab reuse) stays underneath
+        var POLLS = ['/api/alerts', '/api/messages/unread_count', '/api/parameters/check-triggers', '/api/follow-requests/received'];
+        var BASE_MS = 15000, CAP_MS = 300000, GOOD_MS = 600000, SLOW_MS = 60000;
+        var backoff = new Map();   // pathname -> { fails, until }
+        var good = new Map();      // pathname + search -> { t, r } last 200 answer (memory only)
+        var stats = { backedOff: 0, slowReused: 0 };
+        window.__tsDd18NetStats = stats;   // read-only counters, for checking in the console
+
+        function slowNet() {
+            try { var c = navigator.connection; return !!(c && (c.saveData || /2g$/.test(c.effectiveType || ''))); } catch (_) { return false; }
+        }
+        function quiet503(sec) {
+            return new Response(JSON.stringify({ error: 'Busy, please try again shortly', ts_backoff: true }),
+                                { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': String(sec) } });
+        }
+        function failed(path, retryAfterSec) {
+            var s = backoff.get(path) || { fails: 0, until: 0 };
+            s.fails = Math.min(s.fails + 1, 10);
+            var ms = Math.min(CAP_MS, BASE_MS * Math.pow(2, s.fails - 1));
+            ms = ms / 2 + Math.random() * ms / 2;   // jitter, so open tabs do not come back in step
+            if (retryAfterSec > 0) ms = Math.max(ms, Math.min(CAP_MS, retryAfterSec * 1000));
+            s.until = Date.now() + ms;
+            backoff.set(path, s);
+        }
+        function pass(args) { return inner.apply(window, args); }
+
+        window.fetch = function (input, init) {
+            var args = arguments;
+            try {
+                if (typeof input !== 'string' && !(input instanceof URL)) return pass(args);
+                var method = String((init && init.method) || 'GET').toUpperCase();
+                if (method !== 'GET') {
+                    if (method !== 'HEAD' && method !== 'OPTIONS') good.clear();   // a write (sign-out included): forget answers
+                    if (!backoff.size) return pass(args);
+                    return pass(args).then(function (r) { try { if (r && r.ok) backoff.clear(); } catch (_) {} return r; });   // DD19: a successful write (e.g. signing in) proves the server answers again
+                }
+                if (init && (init.body != null || init.signal || init.keepalive || init.cache === 'no-store' || init.cache === 'reload')) return pass(args);
+                var u = new URL(String(input), location.href);
+                if (u.origin !== location.origin || POLLS.indexOf(u.pathname) === -1) return pass(args);
+                var key = u.pathname + u.search, now = Date.now(), g = good.get(key), s = backoff.get(u.pathname);
+                if (s && now < s.until) {                                             // #P15
+                    stats.backedOff++;
+                    if (g && now - g.t < GOOD_MS) return Promise.resolve(g.r.clone());
+                    return Promise.resolve(quiet503(Math.max(1, Math.ceil((s.until - now) / 1000))));
+                }
+                if (g && now - g.t < SLOW_MS && slowNet()) { stats.slowReused++; return Promise.resolve(g.r.clone()); }   // #P16
+                return pass(args).then(function (r) {
+                    try {
+                        if (r.status === 429 || (r.status >= 500 && r.status !== 501)) {
+                            failed(u.pathname, parseInt(r.headers.get('Retry-After') || '0', 10) || 0);
+                        } else if (r.ok) {
+                            backoff.delete(u.pathname);
+                            if (r.status === 200 && !r.redirected) good.set(key, { t: Date.now(), r: r.clone() });
+                        }
+                    } catch (_) {}
+                    return r;
+                }, function (err) {
+                    try { if (navigator.onLine !== false) failed(u.pathname, 0); } catch (_) {}
+                    throw err;
+                });
+            } catch (_) {
+                return pass(args);
+            }
+        };
+    })();
+    </script>
+    <!-- ===================== END DD18 head block ===================== -->
+   <script src="/static/js/utilities.js?v=B252"></script>
     <!-- External onboarding.js REMOVED - InlineOnboarding (defined in this file) handles all onboarding with proper i18n support -->
-    <script src="/static/js/triggers.js?v=B240"></script>
-    <script src="/static/js/follow-requests.js?v=B240"></script>
+    <script src="/static/js/triggers.js?v=B252"></script>
+    <script src="/static/js/follow-requests.js?v=B252"></script>
 
 
     <style>
@@ -5244,7 +5540,7 @@
                 <!-- B207 (F12): Dream Cards prototype entry. Shown together with the Logout button (signed in only);
                      on phones it lives in the More menu instead (see the menu below). -->
                 <style>@media (max-width: 768px) { #navDreamCards { display: none !important; } }</style>
-                <a href="/collection" class="nav-link" id="navDreamCards" style="display: none; white-space: nowrap; margin: 0 6px; font-weight: 600;">✨ <span data-i18n="nav.dream_cards">Dream Cards</span></a>
+                <a href="/collection" class="nav-link" id="navDreamCards" style="display: none; white-space: nowrap; margin: 0 6px; font-weight: 600;">✨ <span data-i18n="nav.dream_cards">Personal Digital Assets</span></a>
                 <button class="btn btn-primary" id="tutorialBtn" style="display: none; width: auto; margin-left: 6px; margin-right: 6px; padding: 8px 14px; font-size: 0.9rem; border-radius: 10px;" onclick="startTutorial()">
                     <span style="display: flex; align-items: center; gap: 5px;">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -5453,6 +5749,12 @@
                         <span data-i18n="nav.contact">Contact Us</span>
                     </span>
                 </button>
+            </p>
+            <!-- DD12 (#2): public Scientific References page (app.py /references). Label and ?lang= set by script#ts-dd12-index-script. -->
+            <p style="text-align: center; margin-top: 12px;">
+                <a href="/references" id="tsDd12RefsBtn" class="btn btn-secondary ts-dd12-refs-btn">
+                    <span aria-hidden="true">📚</span> <span class="ts-dd12-refs-label">Scientific References</span>
+                </a>
             </p>
         </div>
     </div>
@@ -6170,7 +6472,7 @@
                 <li class="mobile-more-menu-item" style="padding: 0;">
                     <a href="/collection" style="display: flex; align-items: center; width: 100%; padding: 15px 20px; color: inherit; text-decoration: none;">
                         <span class="mobile-more-icon">✨</span>
-                        <span class="mobile-more-label" data-i18n="nav.dream_cards">Dream Cards</span>
+                        <span class="mobile-more-label" data-i18n="nav.dream_cards">Personal Digital Assets</span>
                     </a>
                 </li>
                 <li class="mobile-more-menu-divider"></li>
@@ -6462,6 +6764,12 @@
                               <button class="btn" style="background: var(--light-warm); color: var(--dark);" onclick="prepareEmailReport()" data-i18n="reports.email">
                                   Prepare Email Report
                               </button>
+                          </div>
+                          <!-- DD12 (#3): one-month report (last 30 days) beside the weekly one. Wired by script#ts-dd12-index-script. -->
+                          <p id="tsDd12MonthNote" style="margin: 16px 0 10px; color: var(--gray); font-size: 0.9rem;">One-month report: your check-ins for the past 30 days.</p>
+                          <div id="tsDd12MonthBtns" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                              <button type="button" class="btn ts-dd12-month" data-kind="excel" style="background: var(--primary); color: white;">Monthly Excel Report</button>
+                              <button type="button" class="btn ts-dd12-month" data-kind="pdf" style="background: var(--accent); color: white;">Monthly PDF Report</button>
                           </div>
                       </div>
                   </div>
@@ -8507,8 +8815,8 @@
     })();
     </script>
 
-    <script src="/static/js/i18n.js?v=B240"></script>
-    <script src="/static/js/e2ee.js?v=B240"></script>
+    <script src="/static/js/i18n.js?v=B252"></script>
+    <script src="/static/js/e2ee.js?v=B252"></script>
     <!-- Fix10C: Extend i18n translations with new settings/notification keys -->
     <script>
     (function() {
@@ -8988,9 +9296,9 @@
         var currentRecipient = null;
     }
 </script>
-<script src="/static/js/parameters-social.js?v=B240"></script>
-   <script src="/static/js/circles-messages.js?v=B240"></script>
-<script src="/static/js/feed-updates.js?v=B240"></script>
+<script src="/static/js/parameters-social.js?v=B252"></script>
+   <script src="/static/js/circles-messages.js?v=B252"></script>
+<script src="/static/js/feed-updates.js?v=B252"></script>
 <script>
     // API Configuration
     const API_URL = window.location.origin + '/api';
@@ -16211,6 +16519,7 @@ async function loadTriggersForUser(userId, username) {
 
         // Helper function to translate trigger text
         function translateTrigger(trigger) {
+            if ((trigger.parameter || trigger.parameter_name) === 'checkin_done') return (window.i18n && window.i18n.t && window.i18n.t('trigger_parameter_checkin_done') !== 'trigger_parameter_checkin_done') ? window.i18n.t('trigger_parameter_checkin_done') : 'Completed a check-in';  // DD18
             // T30: Handle no_checkin triggers with a distinct display
             if (trigger.parameter === 'no_checkin' || trigger.parameter_name === 'no_checkin') {
                 const noCheckinLabel = window.i18n ? window.i18n.t('trigger_parameter_no_checkin') : 'No Check-In';
@@ -18098,6 +18407,7 @@ async function loadAlerts() {
                 return `
                     <div class="alert-item ${alert.type || 'info'}"
                          data-alert-id="${alert.id}"
+                         data-ts-cat="${escapeHtml(alert.alert_category || '')}" data-ts-type="${escapeHtml(alert.type || '')}" data-ts-src="${escapeHtml(alert.source_user_id || '')}" data-ts-title="${escapeHtml(alert.title || '')}"
                          onclick="dismissAlert(${alert.id}, this)">
                         <strong>${escapeHtml(title)}</strong><br>
                         <small>${contentHtml}</small>
@@ -22710,6 +23020,7 @@ async function loadHomeSummary() {
                 }
                 const emojiMap = (paramKey === 'anxiety' && window.ANXIETY_DISPLAY_MODE !== 'calm') ? anxietyEmojis : emojis;
                 elem.textContent = val ? (emojiMap[val] || val + '/4') : '·';
+                if (val && emojiMap[val] && window.tsDd7AddScore) window.tsDd7AddScore(elem, paramKey, val);   // DD7: number beside the emoji (see script#ts-dd7-index-script)
                 elem.style.color = val ? 'var(--primary)' : 'var(--gray)';
             }
         }
@@ -22722,6 +23033,7 @@ async function loadHomeSummary() {
 
         // Generate recommendations for today
         generateTodayRecommendations(data);
+        if (window.tsDd7SummaryLoaded) window.tsDd7SummaryLoaded(data);   // DD7: "last check-in" day chip (script#ts-dd7-index-script)
 
     } catch (error) {
         console.error('[V2] Error loading home summary:', error);
@@ -23158,7 +23470,7 @@ async function loadHomeAlerts() {
             const titleText = translateAlertTitle(alert.title || '');
             const showTitle = !!rawBody && !!titleText && titleText.trim() !== '' && titleText.trim() !== displayText.trim();
             return `
-            <div class="ts-a26-home-alert" style="background: var(--peach-light); padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px;">
+            <div class="ts-a26-home-alert" data-ts-cat="${escapeHtml(alert.alert_category || 'general')}" data-ts-type="${escapeHtml(alert.type || '')}" data-ts-src="${escapeHtml(alert.source_user_id || '')}" data-ts-title="${escapeHtml(alert.title || '')}" style="background: var(--peach-light); padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px;">
                 <span style="font-size: 1.2rem; line-height: 1.4; flex-shrink: 0;">🔔</span>
                 <div style="flex: 1; min-width: 0;">
                     ${showTitle ? `<div class="ts-a26-home-alert-title" style="font-size: 0.9rem; font-weight: 600; color: var(--dark); line-height: 1.35; margin-bottom: 2px;">${escapeHtml(titleText)}</div>` : ''}
@@ -25762,7 +26074,7 @@ console.log('✅ V2 features loaded: Connections, Settings, Home enhancements, Q
                 st.appendChild(el('span', 'ts31-when', whenText(item.update.date)));
                 item.update.params.forEach(function (p, i) {   // C6 (M2): each "Label: emoji" pair kept together
                     if (i) st.appendChild(document.createTextNode(' · '));
-                    st.appendChild(el('span', 'ts-c6-p', paramLabel(p.parameter_name) + ': ' + (EMO[p.value] || p.value)));
+                    st.appendChild(el('span', 'ts-c6-p', paramLabel(p.parameter_name) + ': ' + (window.tsDd7ScoreText ? window.tsDd7ScoreText(p.parameter_name, p.value) : (EMO[p.value] || p.value))));   // DD7: emoji + score
                 });
             } else {
                 st = el('div', 'ts31-st ts31-none', T('none'));
@@ -26652,6 +26964,8 @@ console.log('✅ V2 features loaded: Connections, Settings, Home enhancements, Q
             // DD4: Back first closes an open Nod dialog (its own Cancel, which waits while a nod is being sent)
             var nodCancel = document.querySelector('.ts31-ov .ts31-cancel');
             if (nodCancel) { try { nodCancel.click(); } catch (_) {} intentUsed = true; absorb(); return; }
+            var dd7Pop = document.getElementById('paramQuickSetPopup');   // DD7: Back first closes the Home "Set for today" popup
+            if (dd7Pop) { try { dd7Pop.remove(); } catch (_) {} absorb(); return; }
             if (chatOpen()) {
                 var mc = document.querySelector('#messagesView .messages-container');
                 if (mc) mc.classList.remove('mobile-chat-active');
@@ -26898,6 +27212,1303 @@ console.log('✅ V2 features loaded: Connections, Settings, Home enhancements, Q
     })();
     </script>
     <!-- ===================== END DD2 ===================== -->
+
+    <!-- ===================== DD7 (B241): section switches, scores beside emojis, calmer alert wording, About size, phone extras.
+         Additive; remove this block (style#ts-dd7-index + script#ts-dd7-index-script) to revert. Four one-line hooks elsewhere
+         call into it only when it is present (grep "DD7"): loadHomeSummary (score + day chip), the A31 status row (score),
+         DD2 phone Back (closes the "Set for today" popup).
+         1 About (signed out) is drawn at the exact size of the Support button beside it, on every screen width.
+         2 Switches for "Recommendations for Today" (Home) and "Your Week at a Glance" (Progress): same 50 x 26 switch as
+           Dark Mode, in the card's top corner, effect immediate, remembered per member on this device; a hidden card keeps
+           its title and switch so it can be turned back on in place. Mirrored under Settings > Account > Appearance.
+           To undo only the switches in a later round: set SWITCHES_ON = false below (cards then always show, as in DD5).
+         3 Scores beside emojis, on the 1 to 4 scale of each measure (Calmness on its own scale in calm mode).
+         4 Alert wording (display only; stored alert text and every server parser unchanged): factual, calm, 4 languages.
+         5 Phone extras: pull to refresh on Home, "Last check-in" day, screen-reader labels on score cards and emoji
+           buttons, password manager hints, Add to Home Screen tip. -->
+    <style id="ts-dd7-index">
+        /* 1 About: same box as #navSupportBtn (its inline padding / font / radius), slate like Tutorial. */
+        .nav-menu > #navAbout {
+            display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+            padding: 8px 14px; margin: 0 6px; font-size: 0.9rem; font-weight: 600; line-height: normal; border-radius: 10px;
+            background: linear-gradient(135deg, #5A7A93, #6B8BA4); color: #fff; text-decoration: none; white-space: nowrap;
+            box-shadow: 0 2px 12px rgba(90, 122, 147, 0.22); transition: filter .2s ease, transform .2s ease;
+        }
+        .nav-menu > #navAbout:hover { color: #fff; filter: brightness(1.05); }
+        @media (max-width: 768px) {
+            .nav-menu > #navAbout { margin: 0; min-width: 0; padding-inline: clamp(6px, 2.4vw, 14px); flex: 0 1 auto; }
+        }
+        @media (max-width: 400px) { html[lang="ru"] .nav-menu > #navAbout { font-size: clamp(11px, 3.4vw, 14px); } }
+        @media (max-width: 340px) { .nav-menu > #navAbout { font-size: clamp(11px, 3.4vw, 14px); } }
+
+        /* 2 Section switches */
+        #todayRecommendations, #aiWeeklySummary { position: relative; }
+        .ts-dd7-sw { position: absolute; top: 10px; inset-inline-end: 12px; display: inline-flex; align-items: center; gap: 8px;
+                     min-height: 44px; margin: -9px 0 0; cursor: pointer; z-index: 1; -webkit-tap-highlight-color: transparent; }
+        .ts-dd7-sw-txt { font-size: 0.8rem; font-weight: 600; color: var(--gray, #6B7280); user-select: none; -webkit-user-select: none; }
+        .ts-dd7-track { position: relative; display: inline-block; width: 50px; height: 26px; flex: none; }
+        .ts-dd7-track input { opacity: 0; width: 0; height: 0; position: absolute; }
+        .ts-dd7-track input:focus-visible + .settings-toggle-slider { outline: 3px solid rgba(90, 122, 147, 0.45); outline-offset: 2px; }
+        #todayRecommendations > h3 { padding-inline-end: 104px; }
+        #aiWeeklySummary > div:first-child { padding-inline-end: 104px; }
+        .ts-dd7-note { display: none; margin: 4px 0 0; font-size: 0.85rem; color: var(--gray, #6B7280); line-height: 1.45; }
+        .ts-dd7-off .ts-dd7-note { display: block; }
+        #todayRecommendations.ts-dd7-off > :not(h3):not(.ts-dd7-sw):not(.ts-dd7-note),
+        #aiWeeklySummary.ts-dd7-off > :not(:first-child):not(.ts-dd7-sw):not(.ts-dd7-note),
+        #aiWeeklySummary.ts-dd7-off #aiBadge, #aiWeeklySummary.ts-dd7-off #aiDaysCount { display: none !important; }
+        #todayRecommendations.ts-dd7-off > h3, #aiWeeklySummary.ts-dd7-off > div:first-child { margin-bottom: 0 !important; opacity: 0.8; }
+        #todayRecommendations.ts-dd7-off, #aiWeeklySummary.ts-dd7-off { padding-top: 14px; padding-bottom: 14px; }
+        @media (max-width: 380px) {
+            .ts-dd7-sw-txt { display: none; }
+            #todayRecommendations > h3, #aiWeeklySummary > div:first-child { padding-inline-end: 62px; }
+        }
+        .ts-dd7-setrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 16px;
+                         border-top: 1px solid rgba(107, 114, 128, 0.18); }
+        .ts-dd7-setrow p { color: #6B7280; font-size: 0.85rem; margin: 4px 0 0 0; }
+        .dark-mode .ts-dd7-sw-txt, .dark-mode .ts-dd7-note, .dark-mode .ts-dd7-setrow p { color: #A9B4C2; }
+
+        /* 3 Scores */
+        .ts-dd7-num { display: block; margin-top: 2px; font-size: 0.72rem; font-weight: 700; letter-spacing: .02em; line-height: 1.1;
+                      color: var(--gray, #6B7280); font-variant-numeric: tabular-nums; }
+        .dark-mode .ts-dd7-num { color: #A9C1D6; }
+        #quickCheckinCard button .ts-dd7-num, #paramQuickSetPopup button .ts-dd7-num { font-size: 0.68rem; margin-top: 1px; }
+        #paramQuickSetPopup button { height: auto !important; min-height: 52px; padding: 4px 0; }
+
+        /* 5 Phone extras */
+        .ts-dd7-when { margin: -8px 0 12px; text-align: start; font-size: 0.8rem; font-weight: 600; color: var(--primary, #5A7A93); }
+        .dark-mode .ts-dd7-when { color: #A9C1D6; }
+        #ts-dd7-ptr { position: fixed; left: 50%; z-index: 9990; transform: translate(-50%, -60px); opacity: 0; pointer-events: none;
+                      display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #fff; color: #3D4852;
+                      box-shadow: 0 6px 20px rgba(61, 72, 82, 0.18); font-size: 0.85rem; font-weight: 600; transition: opacity .15s ease; }
+        #ts-dd7-ptr .ts-dd7-ptr-ic { display: inline-block; font-size: 1rem; transition: transform .15s ease; }
+        #ts-dd7-ptr.ts-dd7-ready .ts-dd7-ptr-ic { transform: rotate(180deg); }
+        #ts-dd7-ptr.ts-dd7-busy .ts-dd7-ptr-ic { animation: tsDd7Spin 0.9s linear infinite; }
+        @keyframes tsDd7Spin { to { transform: rotate(360deg); } }
+        .dark-mode #ts-dd7-ptr { background: #1F2937; color: #E5E7EB; }
+        #ts-dd7-a2hs { display: flex; gap: 12px; align-items: flex-start; background: var(--white, #fff); border: 1px solid rgba(90, 122, 147, 0.25);
+                       border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+        #ts-dd7-a2hs .ts-dd7-a2hs-ic { font-size: 1.6rem; line-height: 1; flex: none; }
+        #ts-dd7-a2hs strong { display: block; color: var(--primary-dark, #3D4852); margin-bottom: 4px; font-size: 0.95rem; }
+        #ts-dd7-a2hs p { margin: 0; color: var(--gray, #6B7280); font-size: 0.85rem; line-height: 1.45; }
+        #ts-dd7-a2hs .ts-dd7-a2hs-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        #ts-dd7-a2hs button { min-height: 40px; padding: 8px 16px; border-radius: 10px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+                              border: 1px solid rgba(90, 122, 147, 0.4); background: transparent; color: #5A7A93; }
+        #ts-dd7-a2hs button.ts-dd7-go { background: #5A7A93; border-color: #5A7A93; color: #fff; }
+        .dark-mode #ts-dd7-a2hs { background: #1F2937; border-color: #374151; }
+        .dark-mode #ts-dd7-a2hs strong { color: #E5E7EB; }
+        .dark-mode #ts-dd7-a2hs p { color: #A9B4C2; }
+        @media (prefers-reduced-motion: reduce) { #ts-dd7-ptr .ts-dd7-ptr-ic { transition: none; animation: none !important; } }
+        /* DD9: streak milestone, a soft glow on the streak badge (skipped with reduced motion) */
+        #streakBadge.ts-dd9-glow { animation: tsDd9Glow 1.3s ease-in-out 2; }
+        @keyframes tsDd9Glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 131, 124, 0); } 50% { box-shadow: 0 0 0 8px rgba(232, 131, 124, 0.28); } }
+    </style>
+    <script id="ts-dd7-index-script">
+    (function () {
+        'use strict';
+        var SWITCHES_ON = true;   // DD7: false = no section switches (both cards always show, exactly as in DD5)
+
+        // ---- texts (4 languages; self-contained, like the A31 / F18 blocks) ----------------------------------------------
+        var M = {
+            show:       { en: 'Show', he: 'הצגה', ar: 'إظهار', ru: 'Показывать' },
+            hidden:     { en: 'Hidden for now. Turn the switch back on to see it again at any time.',
+                          he: 'מוסתר כרגע. אפשר להפעיל שוב את המתג כדי לראות אותו בכל עת.',
+                          ar: 'مخفي حاليًا. يمكنك تشغيل المفتاح مجددًا لرؤيته في أي وقت.',
+                          ru: 'Сейчас скрыто. Включите переключатель снова, чтобы увидеть это в любое время.' },
+            set_title:  { en: 'Home and Progress sections', he: 'אזורים בדף הבית ובדף ההתקדמות', ar: 'أقسام الصفحة الرئيسية وصفحة التقدّم', ru: 'Разделы «Главная» и «Прогресс»' },
+            recs_t:     { en: 'Recommendations for Today', he: 'המלצות להיום', ar: 'توصيات اليوم', ru: 'Рекомендации на сегодня' },
+            recs_d:     { en: 'Daily suggestions on the Home page', he: 'הצעות יומיות בדף הבית', ar: 'اقتراحات يومية في الصفحة الرئيسية', ru: 'Ежедневные советы на главной странице' },
+            week_t:     { en: 'Your Week at a Glance', he: 'השבוע שלך במבט אחד', ar: 'أسبوعك في لمحة', ru: 'Ваша неделя вкратце' },
+            week_d:     { en: 'Weekly summary on the Progress page', he: 'סיכום שבועי בדף ההתקדמות', ar: 'ملخّص أسبوعي في صفحة التقدّم', ru: 'Итоги недели на странице «Прогресс»' },
+            of4:        { en: '{p}: {n} of 4', he: '{p}: {n} מתוך 4', ar: '{p}: {n} من 4', ru: '{p}: {n} из 4' },
+            notset:     { en: '{p}: not set yet', he: '{p}: עדיין לא הוזן', ar: '{p}: لم يُحدَّد بعد', ru: '{p}: пока не указано' },
+            last:       { en: 'Last check-in: {d}', he: 'צ׳ק-אין אחרון: {d}', ar: 'آخر تسجيل: {d}', ru: 'Последняя отметка: {d}' },
+            today:      { en: 'today', he: 'היום', ar: 'اليوم', ru: 'сегодня' },
+            yesterday:  { en: 'yesterday', he: 'אתמול', ar: 'أمس', ru: 'вчера' },
+            two_days:   { en: '2 days ago', he: 'לפני יומיים', ar: 'قبل يومين', ru: '2 дн. назад' },
+            n_days:     { en: '{n} days ago', he: 'לפני {n} ימים', ar: 'قبل {n} أيام', ru: '{n} дн. назад' },
+            ptr_pull:   { en: 'Pull to refresh', he: 'משכו לרענון', ar: 'اسحب للتحديث', ru: 'Потяните, чтобы обновить' },
+            ptr_rel:    { en: 'Release to refresh', he: 'שחררו לרענון', ar: 'أفلت للتحديث', ru: 'Отпустите, чтобы обновить' },
+            ptr_busy:   { en: 'Refreshing…', he: 'מרענן…', ar: 'جارٍ التحديث…', ru: 'Обновление…' },
+            a2hs_t:     { en: 'Add TheraSocial to your Home Screen', he: 'הוסיפו את TheraSocial למסך הבית', ar: 'أضف TheraSocial إلى شاشتك الرئيسية', ru: 'Добавьте TheraSocial на экран «Домой»' },
+            a2hs_ios:   { en: 'Tap the Share button, then “Add to Home Screen”. TheraSocial then opens in one tap, full screen, like an app.',
+                          he: 'הקישו על כפתור השיתוף ואז על ״הוספה למסך הבית״. TheraSocial ייפתח בהקשה אחת, במסך מלא, כמו אפליקציה.',
+                          ar: 'اضغط على زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». سيفتح TheraSocial بلمسة واحدة وبملء الشاشة مثل التطبيق.',
+                          ru: 'Нажмите «Поделиться», затем «На экран „Домой“». TheraSocial будет открываться одним касанием, во весь экран, как приложение.' },
+            a2hs_and:   { en: 'Open TheraSocial in one tap, full screen, like an app.',
+                          he: 'פתיחת TheraSocial בהקשה אחת, במסך מלא, כמו אפליקציה.',
+                          ar: 'افتح TheraSocial بلمسة واحدة وبملء الشاشة مثل التطبيق.',
+                          ru: 'Открывайте TheraSocial одним касанием, во весь экран, как приложение.' },
+            a2hs_menu:  { en: 'Open the browser menu (⋮), then choose “Add to Home screen” or “Install app”.',
+                          he: 'פתחו את תפריט הדפדפן (⋮) ובחרו ״הוספה למסך הבית״ או ״התקנת אפליקציה״.',
+                          ar: 'افتح قائمة المتصفح (⋮) ثم اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».',
+                          ru: 'Откройте меню браузера (⋮) и выберите «Добавить на главный экран» или «Установить приложение».' },
+            a2hs_add:   { en: 'Add', he: 'הוספה', ar: 'إضافة', ru: 'Добавить' },
+            a2hs_later: { en: 'Not now', he: 'לא עכשיו', ar: 'ليس الآن', ru: 'Не сейчас' },
+            // DD9
+            streak:     { en: '🌱 {n} days of check-ins in a row. Thank you for taking a moment for yourself each day.',
+                          he: '🌱 {n} ימים ברציפות של צ׳ק-אין. תודה שאתם מקדישים לעצמכם רגע בכל יום.',
+                          ar: '🌱 تسجيل يومي متواصل: {n}. شكرًا لأنك تخصّص لنفسك لحظة كل يوم.',
+                          ru: '🌱 Отметки {n} дн. подряд. Спасибо, что каждый день находите минутку для себя.' },
+            off_saved:  { en: "You're offline. Saved on this device; it will be sent automatically when you're back online.",
+                          he: 'אין חיבור כרגע. נשמר במכשיר וישלח אוטומטית כשהחיבור יחזור.',
+                          ar: 'لا يوجد اتصال الآن. حُفظ على هذا الجهاز وسيُرسل تلقائيًا عند عودة الاتصال.',
+                          ru: 'Нет подключения. Сохранено на этом устройстве и отправится автоматически, когда связь появится.' },
+            off_sent:   { en: 'Your check-in saved offline has been sent.', he: 'הצ׳ק-אין שנשמר ללא חיבור נשלח.',
+                          ar: 'تم إرسال التسجيل المحفوظ دون اتصال.', ru: 'Отметка, сохранённая без связи, отправлена.' }
+        };
+        function lang() {
+            try { var l = window.i18n && window.i18n.getCurrentLanguage && window.i18n.getCurrentLanguage(); if (l && M.show[l]) return l; } catch (_) {}
+            try { var s = localStorage.getItem('selectedLanguage'); if (s && M.show[s]) return s; } catch (_) {}
+            return 'en';
+        }
+        function T(k, rep) {
+            var m = M[k], s = m ? (m[lang()] || m.en) : k;
+            if (rep) for (var r in rep) s = s.split('{' + r + '}').join(String(rep[r]));
+            return s;
+        }
+        function $(id) { return document.getElementById(id); }
+        function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+        function uid() { try { return (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? String(currentUser.id) : 'anon'; } catch (_) { return 'anon'; } }
+        function loggedIn() { var d = $('dashboard'); return !!d && d.style.display !== 'none' && uid() !== 'anon'; }
+        function viewShown(id) { var v = $(id); return !!v && !v.classList.contains('hidden'); }
+        function phone() { try { return window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024; } catch (_) { return false; } }
+
+        // ---- 1 About: same height as Support (font size, padding and radius come from the CSS above) ------------------------
+        function syncAbout() {
+            var a = $('navAbout'), s = $('navSupportBtn');
+            if (!a || !s || a.style.display === 'none') return;
+            var h = s.offsetHeight;
+            if (h) a.style.height = h + 'px';   // exactly the Support button's height (border-box, label centred)
+        }
+
+        // ---- 3 Scores beside emojis ------------------------------------------------------------------------------------------
+        var EMO = { 4: '😊', 3: '🙂', 2: '😐', 1: '😔' };
+        var EMO_ANX = { 1: '😊', 2: '🙂', 3: '😐', 4: '😔' };   // anxiety scale: 1 = calm (best), 4 = most anxious
+        function calm() { return window.ANXIETY_DISPLAY_MODE === 'calm'; }
+        // From a STORED value (connections list): the number and emoji follow the label shown (Calmness = 5 - anxiety).
+        window.tsDd7ScoreText = function (param, raw) {
+            var v = parseInt(raw, 10);
+            if (!(v >= 1 && v <= 4)) return String(raw);
+            if (param === 'anxiety' && calm()) v = 5 - v;
+            var e = (param === 'anxiety' && !calm()) ? EMO_ANX[v] : EMO[v];
+            return e + '\u00a0' + v + '/4';   // "3/4" keeps its order inside Hebrew / Arabic text (number, slash, number)
+        };
+        // From an already DISPLAYED value (Home status cards: loadHomeSummary has done the calm conversion).
+        window.tsDd7AddScore = function (elem, param, v) {
+            try {
+                var n = el('span', 'ts-dd7-num', v + '/4'); n.dir = 'ltr';
+                elem.appendChild(n);
+                labelMini(elem, v);
+            } catch (_) {}
+        };
+        function miniLabelText(card) {   // some English / Russian labels are stored lower-case (CSS capitalises them on screen)
+            var f = card && card.firstElementChild, t = f ? (f.textContent || '').trim() : '';
+            return t.charAt(0).toUpperCase() + t.slice(1);
+        }
+        function labelMini(valueEl, v) {   // screen readers (VoiceOver / TalkBack): "Mood: 3 of 4" instead of an emoji name
+            var card = valueEl && valueEl.parentElement;
+            if (!card || !card.classList.contains('param-mini')) return;
+            var p = miniLabelText(card);
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('aria-label', v ? T('of4', { p: p, n: v }) : T('notset', { p: p }));
+        }
+        function labelEmptyMinis() {
+            document.querySelectorAll('#summaryParams .param-mini').forEach(function (c) {
+                var val = c.children[1];
+                if (val && !val.querySelector('.ts-dd7-num')) labelMini(val, 0);
+                if (!c.__tsDd7Key) {
+                    c.__tsDd7Key = true;
+                    c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } });
+                }
+            });
+        }
+        function numberButtons(buttons, values, label) {
+            buttons.forEach(function (b, i) {
+                var v = values[i];
+                if (!v || b.querySelector('.ts-dd7-num')) return;
+                var n = el('span', 'ts-dd7-num', v + '/4'); n.dir = 'ltr';
+                b.appendChild(n);
+                b.setAttribute('aria-label', T('of4', { p: label, n: v }));
+            });
+        }
+        function numberQuickCheckin() {
+            var card = $('quickCheckinCard'); if (!card) return;
+            var btns = Array.prototype.slice.call(card.querySelectorAll('button'));
+            var lb = tt('params.mood', 'Mood');
+            if (btns.length === 4) numberButtons(btns, [4, 3, 2, 1], lb.charAt(0).toUpperCase() + lb.slice(1));
+        }
+        function wrapQuickSet() {
+            var orig = window.openParamQuickSet;
+            if (typeof orig !== 'function' || orig.__tsDd7) return;
+            var w = function (paramKey) {
+                var r = orig.apply(this, arguments);
+                try {
+                    var pop = $('paramQuickSetPopup');
+                    if (pop) {
+                        var btns = Array.prototype.slice.call(pop.querySelectorAll('button'));
+                        var lbl = pop.querySelector('div > div:nth-child(2)');
+                        numberButtons(btns.slice(0, 4), [4, 3, 2, 1], lbl ? lbl.textContent.trim() : String(paramKey));
+                    }
+                } catch (_) {}
+                return r;
+            };
+            w.__tsDd7 = true;
+            window.openParamQuickSet = w;
+        }
+        function tt(key, fb) {
+            try { var r = window.i18n && window.i18n.translate ? window.i18n.translate(key) : null; return (r && r !== key) ? r : fb; } catch (_) { return fb; }
+        }
+
+        // ---- 2 Section switches ----------------------------------------------------------------------------------------------
+        var SECTIONS = [
+            { id: 'recs', box: 'todayRecommendations', title: 'recs_t', desc: 'recs_d' },
+            { id: 'week', box: 'aiWeeklySummary', title: 'week_t', desc: 'week_d' }
+        ];
+        function hideKey(id) { return 'ts_dd7_hide_' + id + '_' + uid(); }
+        function isOn(id) { if (!SWITCHES_ON) return true; try { return localStorage.getItem(hideKey(id)) !== '1'; } catch (_) { return true; } }
+        function setOn(id, on) {
+            try { if (on) localStorage.removeItem(hideKey(id)); else localStorage.setItem(hideKey(id), '1'); } catch (_) {}
+            applySections();
+            if (id === 'week' && on && aiSkipped) {   // DD9: the summary skipped while hidden is fetched now
+                aiSkipped = false;
+                try { if (typeof window.loadAIWeeklySummary === 'function') window.loadAIWeeklySummary(); } catch (_) {}
+            }
+        }
+        // DD9: while "Your Week at a Glance" is switched off, the AI summary is not requested at all (saves AI cost and the
+        // member's data). The Refresh button (forceRefresh === true) still works. Switching the card on loads it right away.
+        var aiSkipped = false;
+        function wrapAiSummary() {
+            var orig = window.loadAIWeeklySummary;
+            if (typeof orig !== 'function' || orig.__tsDd9) return;
+            var w = function (forceRefresh) {
+                if (SWITCHES_ON && forceRefresh !== true && uid() !== 'anon' && !isOn('week')) { aiSkipped = true; return Promise.resolve(); }
+                aiSkipped = false;
+                return orig.apply(this, arguments);
+            };
+            w.__tsDd9 = true;
+            window.loadAIWeeklySummary = w;
+        }
+        function makeSwitch(sec, withText) {   // same markup and look as Settings > Dark Mode
+            var lab = el('label', withText ? 'ts-dd7-sw' : 'ts-dd7-track-wrap');
+            if (withText) lab.appendChild(el('span', 'ts-dd7-sw-txt', T('show')));
+            var track = el('span', 'ts-dd7-track');
+            var inp = el('input'); inp.type = 'checkbox'; inp.setAttribute('role', 'switch');
+            inp.setAttribute('data-ts-dd7', sec.id);
+            var sl = el('span', 'settings-toggle-slider');
+            sl.style.cssText = 'position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; border-radius: 26px; transition: .3s; cursor: pointer;';
+            track.appendChild(inp); track.appendChild(sl); lab.appendChild(track);
+            inp.addEventListener('change', function () { setOn(sec.id, inp.checked); });
+            return lab;
+        }
+        function ensureSectionUi(sec) {
+            var box = $(sec.box); if (!box) return null;
+            if (!box.querySelector('.ts-dd7-sw')) {
+                box.appendChild(makeSwitch(sec, true));
+                var note = el('p', 'ts-dd7-note');
+                var head = box.firstElementChild;
+                if (head && head.nextSibling) box.insertBefore(note, head.nextSibling); else box.appendChild(note);
+            }
+            return box;
+        }
+        function ensureSettingsRows() {
+            var dm = $('settingsDarkModeToggle');
+            var card = dm && dm.closest ? dm.closest('.settings-card') : null;
+            if (!card || card.querySelector('.ts-dd7-setrow')) return;
+            var head = el('div', 'ts-dd7-setrow ts-dd7-sethead');
+            head.appendChild(el('span', 'ts-dd7-settitle'));
+            head.firstChild.style.fontWeight = '700';
+            card.appendChild(head);
+            SECTIONS.forEach(function (sec) {
+                var row = el('div', 'ts-dd7-setrow');
+                row.style.borderTop = 'none'; row.style.paddingTop = '0';
+                var txt = el('div');
+                var t = el('span', 'ts-dd7-rowt'); t.style.fontWeight = '600'; t.setAttribute('data-ts-dd7-t', sec.title);
+                var d = el('p', 'ts-dd7-rowd'); d.setAttribute('data-ts-dd7-t', sec.desc);
+                txt.appendChild(t); txt.appendChild(d);
+                var sw = makeSwitch(sec, false);
+                sw.style.cssText = 'position: relative; display: inline-block; width: 50px; height: 26px; cursor: pointer; flex: none;';
+                row.appendChild(txt); row.appendChild(sw);
+                card.appendChild(row);
+            });
+        }
+        // DD7 rev 1: the title keeps clear of the switch by the switch's real width (a fixed 104px was too little for
+        // Russian "Показывать"). Measured only while the card is on screen; re-run when Home / Progress opens.
+        function fitSwitches() {
+            SECTIONS.forEach(function (sec) {
+                var box = $(sec.box), sw = box && box.querySelector('.ts-dd7-sw'), head = box && box.firstElementChild;
+                if (!sw || !head || head === sw || !sw.offsetWidth) return;
+                head.style.paddingInlineEnd = (sw.offsetWidth + 10) + 'px';
+            });
+        }
+        function applySections() {
+            if (!SWITCHES_ON) {
+                document.querySelectorAll('.ts-dd7-sw, .ts-dd7-note, .ts-dd7-setrow').forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+                SECTIONS.forEach(function (sec) { var b = $(sec.box); if (b) b.classList.remove('ts-dd7-off'); });
+                return;
+            }
+            ensureSettingsRows();
+            SECTIONS.forEach(function (sec) {
+                var box = ensureSectionUi(sec); var on = isOn(sec.id);
+                if (box) {
+                    box.classList.toggle('ts-dd7-off', !on);
+                    var txt = box.querySelector('.ts-dd7-sw-txt'); if (txt) txt.textContent = T('show');
+                    var note = box.querySelector('.ts-dd7-note'); if (note) note.textContent = T('hidden');
+                }
+                document.querySelectorAll('input[data-ts-dd7="' + sec.id + '"]').forEach(function (i) {
+                    i.checked = on;
+                    i.setAttribute('aria-checked', on ? 'true' : 'false');
+                    i.setAttribute('aria-label', T('show') + ': ' + T(sec.title));
+                });
+            });
+            fitSwitches();
+            var st = document.querySelector('.ts-dd7-settitle'); if (st) st.textContent = T('set_title');
+            document.querySelectorAll('[data-ts-dd7-t]').forEach(function (n) { n.textContent = T(n.getAttribute('data-ts-dd7-t')); });
+        }
+
+        // ---- 5a "Last check-in" day under the status card title ------------------------------------------------------------
+        window.tsDd7SummaryLoaded = function (data) {
+            try { celebrateStreak(data); } catch (_) {}   // DD9
+            try {
+                var card = $('summaryStatusCard'), grid = $('summaryParams');
+                if (!card || !grid) return;
+                var chip = $('ts-dd7-when');
+                if (!chip) { chip = el('div', 'ts-dd7-when'); chip.id = 'ts-dd7-when'; card.insertBefore(chip, grid); }
+                var iso = data && data.latest_params && data.latest_params.date;
+                var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+                if (!m) { chip.style.display = 'none'; return; }
+                var d = new Date(+m[1], +m[2] - 1, +m[3]);           // a calendar day: read it as LOCAL, never as UTC
+                var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+                var diff = Math.round((t0 - d) / 86400000), when;
+                if (diff <= 0) when = T('today');
+                else if (diff === 1) when = T('yesterday');
+                else if (diff === 2) when = T('two_days');
+                else if (diff < 7) when = T('n_days', { n: diff });
+                else { try { when = d.toLocaleDateString(lang(), { month: 'short', day: 'numeric' }); } catch (_) { when = iso; } }
+                chip.textContent = T('last', { d: when });
+                try { var h3 = card.querySelector('h3'); if (h3) chip.style.textAlign = getComputedStyle(h3).textAlign; } catch (_) {}   // line up with the title (centred on phones)
+                chip.style.display = '';
+                labelEmptyMinis();
+            } catch (_) {}
+        };
+
+        // ---- 5b Pull to refresh on Home (phones; the browser's own pull-to-refresh is switched off for this app) -----------
+        function setupPullToRefresh() {
+            var ind = el('div'); ind.id = 'ts-dd7-ptr'; ind.setAttribute('aria-hidden', 'true');
+            var ic = el('span', 'ts-dd7-ptr-ic', '↓'); var lb = el('span');
+            ind.appendChild(ic); ind.appendChild(lb); document.body.appendChild(ind);
+            var startY = 0, startX = 0, pulling = false, dist = 0, busy = false, THRESH = 72;
+            function topOffset() {
+                var nb = $('mainNavbar'), b = nb ? nb.getBoundingClientRect().bottom : 0;
+                return Math.max(8, b + 8);
+            }
+            function show(d) {
+                var ready = d >= THRESH;
+                ind.classList.toggle('ts-dd7-ready', ready);
+                lb.textContent = ready ? T('ptr_rel') : T('ptr_pull');
+                ind.style.top = topOffset() + 'px';
+                ind.style.opacity = String(Math.min(1, d / 40));
+                ind.style.transform = 'translate(-50%, ' + Math.min(d * 0.5, 44) + 'px)';
+            }
+            function hide() { ind.style.opacity = '0'; ind.style.transform = 'translate(-50%, -60px)'; ind.classList.remove('ts-dd7-ready', 'ts-dd7-busy'); }
+            function blocked(t) {
+                if (!t || !t.closest) return true;
+                return !!t.closest('input, textarea, select, #connectionStatusList, #homeAlertsList, #todayRecommendationsList, .ts31-ov, #paramQuickSetPopup, #mobileMoreMenu, [role="dialog"]');
+            }
+            document.addEventListener('touchstart', function (e) {
+                pulling = false; dist = 0;
+                if (busy || !phone() || !loggedIn() || !viewShown('homeView') || e.touches.length !== 1) return;
+                if ((window.scrollY || document.documentElement.scrollTop || 0) > 0 || blocked(e.target)) return;
+                if (document.body.style.overflow === 'hidden') return;   // a sheet or modal is open
+                startY = e.touches[0].clientY; startX = e.touches[0].clientX; pulling = true;
+            }, { passive: true });
+            document.addEventListener('touchmove', function (e) {
+                if (!pulling) return;
+                var dy = e.touches[0].clientY - startY, dx = Math.abs(e.touches[0].clientX - startX);
+                if (dy <= 0 || dx > dy || (window.scrollY || 0) > 0) { pulling = false; hide(); return; }
+                dist = dy * 0.6; show(dist);
+            }, { passive: true });
+            function end() {
+                if (!pulling) return;
+                pulling = false;
+                if (dist < THRESH) { hide(); return; }
+                busy = true; ind.classList.remove('ts-dd7-ready'); ind.classList.add('ts-dd7-busy'); ic.textContent = '↻'; lb.textContent = T('ptr_busy');
+                var jobs = [];
+                try { if (typeof loadHomeSummary === 'function') jobs.push(loadHomeSummary()); } catch (_) {}
+                try { if (window.__tsA31ReloadConnections) jobs.push(window.__tsA31ReloadConnections()); } catch (_) {}
+                try { if (typeof loadHomeAlerts === 'function') jobs.push(loadHomeAlerts()); } catch (_) {}
+                var minWait = new Promise(function (r) { setTimeout(r, 700); });
+                Promise.all(jobs.map(function (j) { return Promise.resolve(j).catch(function () {}); }).concat([minWait]))
+                    .then(function () { busy = false; ic.textContent = '↓'; hide(); });
+            }
+            document.addEventListener('touchend', end, { passive: true });
+            document.addEventListener('touchcancel', function () { pulling = false; hide(); }, { passive: true });
+        }
+
+        // ---- 5c Password managers (iCloud Keychain, Google Password Manager): field purpose + this site's password rules ----
+        function passwordHints() {
+            var rules = 'minlength: 8; required: upper; required: special;';
+            [['settingsCurrentPassword', 'current-password'], ['settingsNewPassword', 'new-password'], ['settingsConfirmPassword', 'new-password']]
+                .forEach(function (p) { var f = $(p[0]); if (f && !f.getAttribute('autocomplete')) f.setAttribute('autocomplete', p[1]); });
+            ['settingsNewPassword', 'settingsConfirmPassword', 'signupPasswordInput', 'resetNewPassword', 'resetConfirmPassword', 'newPassword', 'confirmNewPassword']
+                .forEach(function (id) { var f = $(id); if (f && !f.getAttribute('passwordrules')) f.setAttribute('passwordrules', rules); });
+            // the Settings placeholders were English in every language: use the field's own (translated) label
+            ['settingsCurrentPassword', 'settingsNewPassword', 'settingsConfirmPassword'].forEach(function (id) {
+                var f = $(id), lab = f && f.parentElement ? f.parentElement.querySelector('label') : null;
+                if (f && lab && lab.textContent.trim()) f.setAttribute('placeholder', lab.textContent.trim());
+            });
+        }
+
+        // ---- 5d Add to Home Screen tip (phones, not when already opened from the Home Screen) ------------------------------
+        var deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; rerenderA2hs(); });   // DD7 rev 1: Chrome can offer it after the tip is already up
+        window.addEventListener('appinstalled', function () {
+            try { localStorage.setItem(A2HS_OFF, String(Date.now())); } catch (_) {}
+            var t = $('ts-dd7-a2hs'); if (t && t.parentNode) t.parentNode.removeChild(t);
+        });
+        function rerenderA2hs() { var t = $('ts-dd7-a2hs'); if (t && t.parentNode) { t.parentNode.removeChild(t); maybeA2hs(); } }   // rev 1: new language / install prompt
+        function standalone() {
+            try { if (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: minimal-ui)').matches) return true; } catch (_) {}
+            return window.navigator.standalone === true;
+        }
+        function isIOS() { var ua = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+        function inAppBrowser() { return /FBAN|FBAV|Instagram|Line\/|; wv\)|WhatsApp|Telegram/i.test(navigator.userAgent || ''); }
+        var A2HS_OFF = 'ts_dd7_a2hs_off', A2HS_SEEN = 'ts_dd7_a2hs_visits';
+        function maybeA2hs() {
+            if ($('ts-dd7-a2hs') || !phone() || standalone() || inAppBrowser() || !loggedIn()) return;
+            try {
+                var off = parseInt(localStorage.getItem(A2HS_OFF) || '0', 10);
+                if (off && Date.now() - off < 60 * 86400000) return;            // "Not now": quiet for 60 days
+                if (!sessionStorage.getItem(A2HS_SEEN)) {                         // count one visit per tab session
+                    sessionStorage.setItem(A2HS_SEEN, '1');
+                    localStorage.setItem(A2HS_SEEN, String(parseInt(localStorage.getItem(A2HS_SEEN) || '0', 10) + 1));
+                }
+                if (parseInt(localStorage.getItem(A2HS_SEEN) || '0', 10) < 2) return;   // from the second visit on
+            } catch (_) { return; }
+            var anchor = $('todayRecommendations'); if (!anchor || !anchor.parentNode) return;
+            var box = el('div'); box.id = 'ts-dd7-a2hs'; box.setAttribute('role', 'note');
+            box.appendChild(el('span', 'ts-dd7-a2hs-ic', '📲')).setAttribute('aria-hidden', 'true');
+            var body = el('div'); body.appendChild(el('strong', null, T('a2hs_t')));
+            var p = el('p', null, isIOS() ? T('a2hs_ios') : (deferredPrompt ? T('a2hs_and') : T('a2hs_menu')));
+            body.appendChild(p);
+            var btns = el('div', 'ts-dd7-a2hs-btns');
+            if (!isIOS() && deferredPrompt) {
+                var go = el('button', 'ts-dd7-go', T('a2hs_add')); go.type = 'button';
+                go.addEventListener('click', function () {
+                    var dp = deferredPrompt; deferredPrompt = null;
+                    try { dp.prompt(); Promise.resolve(dp.userChoice).then(function () { close(false); }); } catch (_) { close(false); }
+                });
+                btns.appendChild(go);
+            }
+            var later = el('button', null, T('a2hs_later')); later.type = 'button';
+            later.addEventListener('click', function () { close(true); });
+            btns.appendChild(later); body.appendChild(btns); box.appendChild(body);
+            function close(remember) {
+                if (remember) { try { localStorage.setItem(A2HS_OFF, String(Date.now())); } catch (_) {} }
+                if (box.parentNode) box.parentNode.removeChild(box);
+            }
+            anchor.parentNode.insertBefore(box, anchor);
+        }
+
+        // ---- DD9 (a) Streak milestones: one calm thank-you on the day a milestone is reached (once per milestone, per member)
+        var MILESTONES = [7, 14, 30, 50, 100, 150, 200, 250, 300, 365];
+        function isMilestone(n) { return MILESTONES.indexOf(n) !== -1 || (n > 365 && n % 100 === 0); }
+        function celebrateStreak(data) {
+            var n = data && parseInt(data.streak, 10);
+            if (!n || !data.completed_today || !isMilestone(n) || uid() === 'anon') return;
+            var key = 'ts_dd9_streak_' + uid();
+            try { if (parseInt(localStorage.getItem(key) || '0', 10) >= n) return; localStorage.setItem(key, String(n)); } catch (_) { return; }
+            var badge = $('streakBadge');
+            if (badge && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+                badge.classList.add('ts-dd9-glow'); setTimeout(function () { badge.classList.remove('ts-dd9-glow'); }, 2600);
+            }
+            setTimeout(function () { try { if (typeof showNotification === 'function') showNotification(T('streak', { n: n }), 'success'); } catch (_) {} }, 600);
+        }
+
+        // ---- DD9 (b) Offline check-in from Home: a tap on the quick check-in or "Set for today" while the phone has no
+        // connection is kept on this device and sent by itself when the connection returns (same request the online tap
+        // makes). A newer online tap for the same day and measure replaces the waiting one, so an old value never wins.
+        var SUMMARY_ID = { mood: 'summaryMood', energy: 'summaryEnergy', sleep_quality: 'summarySleep', physical_activity: 'summaryExercise',
+                           anxiety: 'summaryStress', social_belonging: 'summaryBelonging' };
+        function qKey() { return 'ts_dd9_offq_' + uid(); }
+        function qRead() { try { return JSON.parse(localStorage.getItem(qKey()) || '[]') || []; } catch (_) { return []; } }
+        function qWrite(a) { try { if (a.length) localStorage.setItem(qKey(), JSON.stringify(a)); else localStorage.removeItem(qKey()); } catch (_) {} }
+        function qDrop(d, k) { qWrite(qRead().filter(function (x) { return !(x.d === d && x.k === k); })); }
+        function today() { try { return window._localDateStr ? window._localDateStr() : null; } catch (_) { return null; } }
+        function offline() { return navigator.onLine === false; }
+        function showLocal(paramKey, displayV) {   // the Home card shows the tap at once, like a saved one
+            var elem = $(SUMMARY_ID[paramKey]); if (!elem) return;
+            var anx = paramKey === 'anxiety' && !calm();
+            elem.textContent = (anx ? EMO_ANX : EMO)[displayV] || (displayV + '/4');
+            window.tsDd7AddScore(elem, paramKey, displayV);
+            elem.style.color = 'var(--primary)';
+        }
+        function queue(paramKey, storeV, displayV) {
+            var d = today(); if (!d) return false;
+            var a = qRead().filter(function (x) { return !(x.d === d && x.k === paramKey); });
+            a.push({ d: d, k: paramKey, v: storeV, t: Date.now() });
+            qWrite(a);
+            showLocal(paramKey, displayV);
+            try { if (typeof showNotification === 'function') showNotification(T('off_saved'), 'info'); } catch (_) {}
+            return true;
+        }
+        var flushing = false;
+        function flushQueue() {
+            if (flushing || offline() || uid() === 'anon') return;
+            var a = qRead(); if (!a.length) return;
+            flushing = true;
+            var weekAgo = Date.now() - 12 * 3600000, sent = 0;   // older than 12 h: dropped, so a stale value never overwrites a newer diary entry made elsewhere
+            var chain = Promise.resolve();
+            a.forEach(function (x) {
+                chain = chain.then(function () {
+                    if (!x || x.t < weekAgo) { qDrop(x && x.d, x && x.k); return; }
+                    var body = { date: x.d }; body[x.k] = x.v;
+                    return fetch('/api/parameters', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                        .then(function (r) { if (r.ok) { sent++; qDrop(x.d, x.k); } });
+                });
+            });
+            chain.catch(function () {}).then(function () {
+                flushing = false;
+                if (sent) {
+                    try { if (typeof showNotification === 'function') showNotification(T('off_sent'), 'success'); } catch (_) {}
+                    try { if (typeof loadHomeSummary === 'function') loadHomeSummary(); } catch (_) {}
+                }
+            });
+        }
+        function wrapOffline() {
+            var oSet = window.saveParamQuickSet, oQuick = window.quickCheckin;
+            if (typeof oSet === 'function' && !oSet.__tsDd9) {
+                var ws = function (paramKey, value) {
+                    var d = today();
+                    if (offline()) {
+                        var storeV = (paramKey === 'anxiety' && calm() && window.anxietyToStorage) ? window.anxietyToStorage(value) : value;
+                        var pop = $('paramQuickSetPopup'); if (pop) pop.remove();
+                        if (queue(paramKey, storeV, value)) return Promise.resolve();
+                    }
+                    if (d) qDrop(d, paramKey);   // online: this newer value replaces any waiting one
+                    return oSet.apply(this, arguments);
+                };
+                ws.__tsDd9 = true; window.saveParamQuickSet = ws;
+            }
+            if (typeof oQuick === 'function' && !oQuick.__tsDd9) {
+                var wq = function (moodValue) {
+                    var d = today();
+                    if (offline() && queue('mood', moodValue, moodValue)) {
+                        var card = $('quickCheckinCard'); if (card) card.style.display = 'none';
+                        return Promise.resolve();
+                    }
+                    if (d) qDrop(d, 'mood');
+                    return oQuick.apply(this, arguments);
+                };
+                wq.__tsDd9 = true; window.quickCheckin = wq;
+            }
+        }
+        window.addEventListener('online', function () { setTimeout(flushQueue, 1500); });
+
+        // ---- 4 Alert wording (display layer only) -----------------------------------------------------------------------------
+        // Stored alert text stays English and unchanged ("...has been at low levels for N consecutive days (...)"), because the
+        // server matches it for duplicates, privacy filtering and e-mails. _translateWellnessContent (LL FIX + F18) turns it
+        // into these templates. Wording: factual, professional, no alarming words, based on the member's own setting.
+        var ALERTS = {
+            en: {
+                'alerts.wellness_alert_for': 'Well-being update for {username}',
+                'alerts.wellness_content': "{username}'s {param} check-ins met the alert setting you chose for {days} days in a row ({dateRange}).",
+                'alerts.wellness_content_no_date': "{username}'s {param} check-ins met the alert setting you chose for {days} days in a row.",
+                'alerts.wellness_content_one': "{username}'s {param} check-in met the alert setting you chose ({dateRange}).",
+                'alerts.wellness_content_one_no_date': "{username}'s {param} check-in met the alert setting you chose for 1 day.",
+                'alerts.no_checkin_content': "{username} hasn't added a diary check-in for {days} days. A short hello can help you stay in touch.",
+                'alerts.no_checkin_content_one': "{username} hasn't added a diary check-in for 1 day. A short hello can help you stay in touch.",
+                'alerts.parameter_alert': '{parameter} met the alert setting you chose',
+                'alert_triggers_description': "Get an update when {username}'s check-ins match the settings you choose",
+                'trigger_get_notified': "Get an update when {username}'s check-ins match the settings you choose",
+                'parameters.alert_triggers_description': "Get an update when {username}'s check-ins match the settings you choose",
+                'trigger_no_checkin_hint': "You'll get an update if this person hasn't added a diary check-in for the number of days you choose. It can help you stay in touch with people you care about."
+            },
+            he: {
+                'alerts.wellness_alert_for': 'עדכון רווחה עבור {username}',
+                'alerts.wellness_content': 'ערכי {param} של {username} תאמו את הגדרת ההתראה שבחרת במשך {days} ימים ברציפות ({dateRange}).',
+                'alerts.wellness_content_no_date': 'ערכי {param} של {username} תאמו את הגדרת ההתראה שבחרת במשך {days} ימים ברציפות.',
+                'alerts.wellness_content_one': 'ערך {param} של {username} תאם את הגדרת ההתראה שבחרת ({dateRange}).',
+                'alerts.wellness_content_one_no_date': 'ערך {param} של {username} תאם את הגדרת ההתראה שבחרת במשך יום אחד.',
+                'alerts.no_checkin_content': 'ביומן של {username} לא נוסף צ׳ק-אין כבר {days} ימים. הודעה קצרה יכולה לעזור לשמור על קשר.',
+                'alerts.no_checkin_content_one': 'ביומן של {username} לא נוסף צ׳ק-אין כבר יום אחד. הודעה קצרה יכולה לעזור לשמור על קשר.',
+                'alerts.parameter_alert': 'ערכי {parameter} תאמו את הגדרת ההתראה שבחרת',
+                'alert_triggers_description': 'קבלו עדכון כשהצ׳ק-אינים של {username} תואמים את ההגדרות שבחרתם',
+                'trigger_get_notified': 'קבלו עדכון כשהצ׳ק-אינים של {username} תואמים את ההגדרות שבחרתם',
+                'parameters.alert_triggers_description': 'קבלו עדכון כשהצ׳ק-אינים של {username} תואמים את ההגדרות שבחרתם',
+                'trigger_no_checkin_hint': 'תקבלו עדכון אם ביומן של אדם זה לא נוסף צ׳ק-אין במשך מספר הימים שבחרתם. כך קל יותר לשמור על קשר עם האנשים שחשובים לכם.'
+            },
+            ar: {
+                'alerts.wellness_alert_for': 'تحديث العافية لـ {username}',
+                'alerts.wellness_content': 'كانت قيم {param} لدى {username} ضمن إعداد التنبيه الذي اخترته لمدة {days} أيام متتالية ({dateRange}).',
+                'alerts.wellness_content_no_date': 'كانت قيم {param} لدى {username} ضمن إعداد التنبيه الذي اخترته لمدة {days} أيام متتالية.',
+                'alerts.wellness_content_one': 'كانت قيمة {param} لدى {username} ضمن إعداد التنبيه الذي اخترته ({dateRange}).',
+                'alerts.wellness_content_one_no_date': 'كانت قيمة {param} لدى {username} ضمن إعداد التنبيه الذي اخترته لمدة يوم واحد.',
+                'alerts.no_checkin_content': 'لم يُضَف تسجيل في يوميات {username} منذ {days} أيام. رسالة قصيرة يمكن أن تساعد على البقاء على تواصل.',
+                'alerts.no_checkin_content_one': 'لم يُضَف تسجيل في يوميات {username} منذ يوم واحد. رسالة قصيرة يمكن أن تساعد على البقاء على تواصل.',
+                'alerts.parameter_alert': 'كانت قيم {parameter} ضمن إعداد التنبيه الذي اخترته',
+                'alert_triggers_description': 'احصل على تحديث عندما تطابق تسجيلات {username} الإعدادات التي تختارها',
+                'trigger_get_notified': 'احصل على تحديث عندما تطابق تسجيلات {username} الإعدادات التي تختارها',
+                'parameters.alert_triggers_description': 'احصل على تحديث عندما تطابق تسجيلات {username} الإعدادات التي تختارها',
+                'trigger_no_checkin_hint': 'ستتلقى تحديثًا إذا لم يُضَف تسجيل في يوميات هذا الشخص خلال عدد الأيام الذي تختاره. يساعدك ذلك على البقاء على تواصل مع من يهمّك أمرهم.'
+            },
+            ru: {
+                'alerts.wellness_alert_for': 'Обновление о самочувствии: {username}',
+                'alerts.wellness_content': 'У {username} показатель «{param}» соответствовал заданному вами условию оповещения {days} дн. подряд ({dateRange}).',
+                'alerts.wellness_content_no_date': 'У {username} показатель «{param}» соответствовал заданному вами условию оповещения {days} дн. подряд.',
+                'alerts.wellness_content_one': 'У {username} показатель «{param}» соответствовал заданному вами условию оповещения ({dateRange}).',
+                'alerts.wellness_content_one_no_date': 'У {username} показатель «{param}» соответствовал заданному вами условию оповещения в течение 1 дня.',
+                'alerts.no_checkin_content': '{username}: в дневнике нет новых отметок уже {days} дн. Короткое сообщение поможет оставаться на связи.',
+                'alerts.no_checkin_content_one': '{username}: в дневнике нет новых отметок уже 1 день. Короткое сообщение поможет оставаться на связи.',
+                'alerts.parameter_alert': 'Показатель «{parameter}» соответствовал заданному вами условию оповещения',
+                'alert_triggers_description': 'Получайте обновление, когда отметки {username} соответствуют выбранным вами условиям',
+                'trigger_get_notified': 'Получайте обновление, когда отметки {username} соответствуют выбранным вами условиям',
+                'parameters.alert_triggers_description': 'Получайте обновление, когда отметки {username} соответствуют выбранным вами условиям',
+                'trigger_no_checkin_hint': 'Вы получите обновление, если этот человек не делал отметок в дневнике выбранное вами число дней. Это помогает оставаться на связи с близкими.'
+            }
+        };
+        function extendAlerts() {
+            if (!window.i18n || !window.i18n.translations) return;
+            Object.keys(ALERTS).forEach(function (l) {
+                if (!window.i18n.translations[l]) window.i18n.translations[l] = {};
+                Object.assign(window.i18n.translations[l], ALERTS[l]);
+            });
+        }
+        extendAlerts();   // registered after LL FIX and F18, so these templates win at every stage
+        document.addEventListener('DOMContentLoaded', extendAlerts);
+        window.addEventListener('load', extendAlerts);
+
+        // ---- init --------------------------------------------------------------------------------------------------------------
+        var lastUid = null;
+        function refresh() {
+            try { syncAbout(); } catch (_) {}
+            try { applySections(); } catch (e) { console.error('[DD7] sections:', e); }
+            try { labelEmptyMinis(); numberQuickCheckin(); } catch (_) {}
+            try { passwordHints(); } catch (_) {}
+        }
+        function init() {
+            refresh();
+            wrapQuickSet(); wrapAiSummary(); wrapOffline();   // DD9: the last two
+            try { setupPullToRefresh(); } catch (e) { console.error('[DD7] pull to refresh:', e); }
+            window.addEventListener('languageChanged', function () { setTimeout(function () { refresh(); rerenderA2hs(); }, 250); });
+            window.addEventListener('resize', syncAbout);
+            window.addEventListener('load', function () { wrapQuickSet(); wrapAiSummary(); wrapOffline(); refresh(); });
+            var dash = $('dashboard');
+            var refreshT = 0, lastDisp = null;
+            if (dash && window.MutationObserver) new MutationObserver(function () {   // rev 1: only when the dashboard really shows / hides
+                if (dash.style.display === lastDisp) return;
+                lastDisp = dash.style.display;
+                clearTimeout(refreshT); refreshT = setTimeout(function () { refresh(); setTimeout(maybeA2hs, 1500); }, 60);
+            }).observe(dash, { attributes: true, attributeFilter: ['style'] });
+            if (window.MutationObserver) ['homeView', 'progressView'].forEach(function (id) {   // rev 1: size the switch room once the card is visible
+                var v = $(id); if (v) new MutationObserver(function () { setTimeout(fitSwitches, 30); }).observe(v, { attributes: true, attributeFilter: ['class', 'style'] });
+            });
+            setInterval(function () {   // a different member signed in on this tab: re-read that member's switches
+                var u = uid(); if (u !== lastUid) { lastUid = u; refresh(); if (u !== 'anon') { setTimeout(maybeA2hs, 1500); setTimeout(flushQueue, 2500); } }   // DD9: + send waiting check-ins
+                syncAbout();
+            }, 2000);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })();
+    </script>
+    <!-- ===================== END DD7 ===================== -->
+
+    <!-- ===================== DD12 (B244): references link, monthly report, welcome gift, four phone improvements. Additive;
+         remove this block (and the two small markup additions marked "DD12") to revert. No existing function body is edited.
+         2 SCIENTIFIC REFERENCES: label of a#tsDd12RefsBtn (bottom of the signed-out page) in the page language; it opens
+           /references?lang=xx (public page served by app.py).
+         3 ONE-MONTH REPORT: the two buttons under "Generate Report" download /api/reports/excel|pdf?period=month (last 30
+           days). The weekly buttons are untouched.
+         4 WELCOME GIFT: once the dashboard shows, POST /api/welcome-gift (server decides and grants exactly once). When it
+           answers granted, a calm card at the bottom says the points were added, with a link to Dream Cards. A member who
+           is not eligible, or already received it, is remembered on this device (ts_dd12_wg_<member>) so it is not asked again.
+         5 PHONES (iPhone, Galaxy / Android and others):
+           a Fresh on return: coming back to the app after 45 s or more refreshes the Home notifications list and the
+             Messages count at once (phones pause background timers, so they could be up to a minute old). The alerts badge
+             already refreshed on return (existing handler), so DD13 no longer calls loadAlerts() a second time here.
+           b Charts that work with a finger: on touch screens, tapping anywhere on a day of a line chart shows that day's
+             values for every measure (no need to hit a 3px point); on narrow phones the legend chips are smaller, so the
+             chart keeps its height.
+           c Progress remembers the chosen range (7 / 30 / 90 / 365 days) on this device.
+           d Pop-ups fit the visible screen: sized to the dynamic viewport (browser bars and notch / home bar taken into
+             account) and they scroll inside without moving the page behind them.
+         All text is set with textContent; every part is guarded and does nothing if its element is missing. -->
+    <style id="ts-dd12-index">
+        a.ts-dd12-refs-btn { display: block; width: 100%; padding: 12px; border-radius: 12px; font-size: 0.95rem;
+                             text-decoration: none; text-align: center; box-sizing: border-box; }
+        #tsDd12MonthBtns .btn { min-height: 44px; }
+        .ts-dd12-gift { position: fixed; z-index: 9990; left: 50%; transform: translate(-50%, 140%);
+                        bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(440px, calc(100% - 24px));
+                        background: #fff; color: #3D4852; border-radius: 18px; padding: 18px 18px 14px;
+                        box-shadow: 0 18px 50px rgba(31, 41, 55, 0.22); border: 1px solid rgba(107, 139, 164, 0.18);
+                        transition: transform 0.35s ease; }
+        .ts-dd12-gift.ts-dd12-on { transform: translate(-50%, 0); }
+        .ts-dd12-gift h4 { margin: 0 0 6px; font-size: 1.05rem; color: #3D4852; }
+        .ts-dd12-gift p { margin: 0 0 12px; line-height: 1.5; font-size: 0.95rem; color: #4B5563; }
+        .ts-dd12-gift .ts-dd12-row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+        .ts-dd12-gift a, .ts-dd12-gift button { min-height: 44px; padding: 10px 18px; border-radius: 12px; font: inherit;
+                        font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+        .ts-dd12-gift a { background: linear-gradient(135deg, #5A7A93 0%, #6B8BA4 100%); color: #fff; border: 0; }
+        .ts-dd12-gift button { background: #F3F4F6; color: #374151; border: 1px solid #E5E7EB; }
+        @media (max-width: 768px) { .ts-dd12-gift { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }  /* above the tab bar */
+        .dark-mode .ts-dd12-gift { background: #1F2937; color: #E5E7EB; border-color: #374151; }
+        .dark-mode .ts-dd12-gift h4 { color: #F3F4F6; }
+        .dark-mode .ts-dd12-gift p { color: #C5CBD3; }
+        .dark-mode .ts-dd12-gift button { background: #111827; color: #E5E7EB; border-color: #374151; }
+        @media (prefers-reduced-motion: reduce) { .ts-dd12-gift { transition: none; } }
+        /* 5d pop-ups fit the visible screen (dvh = the part not covered by the browser bars) */
+        @supports (max-height: 100dvh) {
+            @media (max-width: 768px) {
+                .modal-content { max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+                                 overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+            }
+        }
+    </style>
+    <script id="ts-dd12-index-script">
+    (function () {
+        'use strict';
+        if (window.__tsDD12) return; window.__tsDD12 = true;
+        var TXT = {
+            refs:   { en: 'Scientific References', he: 'מקורות מדעיים', ar: 'المراجع العلمية', ru: 'Научные источники' },
+            mnote:  { en: 'One-month report: your check-ins for the past 30 days.', he: 'דוח חודשי: הצ׳ק־אינים שלך ב־30 הימים האחרונים.',
+                      ar: 'تقرير شهري: تسجيلاتك خلال آخر 30 يومًا.', ru: 'Отчёт за месяц: ваши отметки за последние 30 дней.' },
+            mexcel: { en: 'Monthly Excel Report', he: 'דוח Excel חודשי', ar: 'تقرير Excel شهري', ru: 'Отчёт Excel за месяц' },
+            mpdf:   { en: 'Monthly PDF Report', he: 'דוח PDF חודשי', ar: 'تقرير PDF شهري', ru: 'Отчёт PDF за месяц' },
+            start:  { en: 'Download started!', he: 'ההורדה החלה!', ar: 'بدأ التحميل!', ru: 'Загрузка началась!' },
+            // DD14: in he / ar the brand name is wrapped in Unicode isolates (U+2068 ... U+2069) and the number sits between
+            // Hebrew / Arabic words, so "TheraSocial!" and the points are no longer reordered by the browser's bidi rules.
+            gtitle: { en: '🎁 Welcome gift', he: '🎁 מתנת הצטרפות', ar: '🎁 هدية ترحيب', ru: '🎁 Приветственный подарок' },
+            gbody:  { en: 'Welcome to TheraSocial! {n} points have been added to your account. You can use them for Personal Digital Assets, and your daily check-ins add more.',
+                      he: 'ברוכים הבאים ל־⁨TheraSocial⁩! לחשבון שלך נוספו {n} נקודות. אפשר להשתמש בהן לרכישת נכסים דיגיטליים אישיים, והצ׳ק־אין היומי מוסיף עוד.',
+                      ar: 'مرحبًا بكم في ⁨TheraSocial⁩! أُضيفت {n} نقطة إلى حسابكم. يمكنكم استخدامها لاقتناء الأصول الرقمية الشخصية، وتسجيلكم اليومي يضيف المزيد.',
+                      ru: 'Добро пожаловать в TheraSocial! На ваш счёт начислено {n} очков. Их можно потратить на «Личные цифровые активы», а ежедневные отметки добавят ещё.' },
+            gopen:  { en: 'Open Personal Digital Assets', he: 'לנכסים הדיגיטליים האישיים', ar: 'افتحوا الأصول الرقمية الشخصية', ru: 'Открыть «Личные цифровые активы»' },   // DD15: official name
+            gclose: { en: 'Close', he: 'סגירה', ar: 'إغلاق', ru: 'Закрыть' }
+        };
+        function lang() { var l = 'en'; try { l = localStorage.getItem('selectedLanguage') || 'en'; } catch (_) {} return TXT.refs[l] ? l : 'en'; }
+        function T(k) { return TXT[k][lang()] || TXT[k].en; }
+        function $(id) { return document.getElementById(id); }
+        function uid() { try { return (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? String(currentUser.id) : ''; } catch (_) { return ''; } }
+        function dashShown() { var d = $('dashboard'); return !!d && d.style.display !== 'none' && d.style.display !== ''; }
+        function lsGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+        function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+        function notify(msg, type) { try { if (typeof showNotification === 'function') showNotification(msg, type || 'success'); } catch (_) {} }
+
+        // 2 + 3: labels in the page language
+        function labels() {
+            var L = lang();
+            var a = $('tsDd12RefsBtn');
+            if (a) {
+                a.setAttribute('href', '/references?lang=' + encodeURIComponent(L));
+                var s = a.querySelector('.ts-dd12-refs-label'); if (s) s.textContent = T('refs');
+            }
+            var n = $('tsDd12MonthNote'); if (n) n.textContent = T('mnote');
+            var bs = document.querySelectorAll('#tsDd12MonthBtns .ts-dd12-month');
+            for (var i = 0; i < bs.length; i++) bs[i].textContent = T(bs[i].getAttribute('data-kind') === 'pdf' ? 'mpdf' : 'mexcel');
+        }
+
+        // 3: monthly report download (same way the weekly buttons download)
+        function monthly(kind) {
+            var L = lang(), ext = kind === 'pdf' ? 'pdf' : 'xlsx';
+            notify(T('start'), 'success');
+            var link = document.createElement('a');
+            link.href = '/api/reports/' + (kind === 'pdf' ? 'pdf' : 'excel') + '?lang=' + encodeURIComponent(L) + '&period=month';
+            link.download = 'monthly_report_' + L + '.' + ext;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        }
+
+        // 4: welcome gift
+        var giftAsked = {};
+        function onScreen(e) {   // fixed overlays have no offsetParent, so look at the box itself
+            try {
+                var cs = getComputedStyle(e);
+                if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+                var r = e.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+            } catch (_) { return false; }
+        }
+        function blockingOverlay() {   // first-visit pop-ups (cookie choice, consent, tutorial, any open modal) come first
+            var ids = ['onboarding-overlay', 'onboarding-modal', 'consentModal', 'cookieConsentBanner'];
+            for (var i = 0; i < ids.length; i++) { var e = $(ids[i]); if (e && onScreen(e)) return true; }
+            var ms = document.querySelectorAll('.modal');
+            for (var j = 0; j < ms.length; j++) if (onScreen(ms[j])) return true;
+            return false;
+        }
+        function showGift(n, owner) {
+            var tries = 0;
+            (function wait() {
+                if (owner && uid() !== owner) return;   // DD13: signed out (or another member signed in) while waiting
+                if ((blockingOverlay() || !dashShown()) && tries++ < 300) { setTimeout(wait, 2000); return; }   // after the first-visit pop-ups (up to 10 min)
+                if (!dashShown()) return;               // DD13: never on the sign-in screen
+                var old = document.querySelector('.ts-dd12-gift'); if (old) old.remove();
+                var box = document.createElement('div'); box.className = 'ts-dd12-gift';
+                box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
+                box.setAttribute('dir', (lang() === 'he' || lang() === 'ar') ? 'rtl' : 'ltr');
+                var h = document.createElement('h4'); h.textContent = T('gtitle');
+                var p = document.createElement('p'); p.textContent = T('gbody').replace('{n}', String(n));
+                var row = document.createElement('div'); row.className = 'ts-dd12-row';
+                var close = document.createElement('button'); close.type = 'button'; close.textContent = T('gclose');
+                var open = document.createElement('a'); open.href = '/collection'; open.textContent = T('gopen');
+                close.addEventListener('click', function () { box.classList.remove('ts-dd12-on'); setTimeout(function () { box.remove(); }, 400); });
+                row.appendChild(close); row.appendChild(open);
+                box.appendChild(h); box.appendChild(p); box.appendChild(row);
+                document.body.appendChild(box);
+                requestAnimationFrame(function () { box.classList.add('ts-dd12-on'); });
+            })();
+        }
+        // DD13: a failed ask is retried with growing pauses (5, 10, 15 min) and at most 3 times per page, instead of on
+        // every 15 s tick (an unreachable server or an expired session used to mean one POST every 15 s per open tab).
+        var giftFails = {}, giftNextAt = {};
+        function giftFailed(u) {
+            giftFails[u] = (giftFails[u] || 0) + 1;
+            giftNextAt[u] = Date.now() + giftFails[u] * 5 * 60000;
+            giftAsked[u] = giftFails[u] >= 3;   // after 3 failures, wait for the next page load
+        }
+        function askGift() {
+            var u = uid();
+            if (!u || giftAsked[u] || !dashShown() || lsGet('ts_dd12_wg_' + u) === '1') return;
+            if (giftNextAt[u] && Date.now() < giftNextAt[u]) return;   // DD13
+            giftAsked[u] = true;
+            fetch('/api/welcome-gift', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (!d) { giftFailed(u); return; }               // network / server trouble: try again later (DD13: with pauses)
+                    if (d.granted) {
+                        lsSet('ts_dd12_wg_' + u, '1');
+                        try { var pv = $('profilePointsValue'); if (pv && d.balance != null) pv.textContent = d.balance; } catch (_) {}   // DD13: points card matches
+                        showGift(d.points || 500, u);
+                    }
+                    else if (d.eligible === false) lsSet('ts_dd12_wg_' + u, '1');
+                    else giftFailed(u);
+                })
+                .catch(function () { giftFailed(u); });
+        }
+
+        // 5a: fresh counts on return
+        var hiddenAt = 0, lastFresh = 0;
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+            var now = Date.now();
+            if (!hiddenAt || now - hiddenAt < 45000 || now - lastFresh < 20000 || !uid() || !dashShown()) return;
+            lastFresh = now;
+            // DD13: no loadAlerts() here; the existing "Refresh alerts when user returns" handler already does it (it ran twice).
+            try { if (typeof window.updateMessagesBadge === 'function') window.updateMessagesBadge(); } catch (_) {}
+            try {
+                var hv = $('homeView');
+                if (hv && !hv.classList.contains('hidden') && typeof loadHomeAlerts === 'function') loadHomeAlerts().catch(function () {});
+            } catch (_) {}
+        });
+
+        // 5b: charts that work with a finger (set once, before any chart is drawn; charts with their own setting keep it)
+        try {
+            if (window.Chart && window.matchMedia) {
+                if (window.matchMedia('(pointer: coarse)').matches && Chart.overrides && Chart.overrides.line) {
+                    Chart.overrides.line.interaction = { mode: 'index', intersect: false };
+                }
+                if (window.matchMedia('(max-width: 480px)').matches && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend) {
+                    var lb = Chart.defaults.plugins.legend.labels;
+                    lb.boxWidth = 12; lb.boxHeight = 12; lb.padding = 8;
+                    lb.font = Object.assign({}, lb.font || {}, { size: 11 });
+                }
+            }
+        } catch (_) {}
+
+        // 5c: Progress remembers the chosen range on this device
+        function restoreRange() {
+            var sel = $('progressTimeRange'); if (!sel || sel.__tsDd12) return;
+            sel.__tsDd12 = true;
+            var v = lsGet('ts_dd12_range');
+            if (v && v !== sel.value) {
+                for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === v) { sel.value = v; break; }
+            }
+            sel.addEventListener('change', function () { lsSet('ts_dd12_range', sel.value); });
+        }
+
+        function init() {
+            labels(); restoreRange();
+            var bs = document.querySelectorAll('#tsDd12MonthBtns .ts-dd12-month');
+            for (var i = 0; i < bs.length; i++) (function (b) { b.addEventListener('click', function () { monthly(b.getAttribute('data-kind')); }); })(bs[i]);
+            window.addEventListener('languageChanged', function () { setTimeout(labels, 0); });
+            var dash = $('dashboard');
+            if (dash && window.MutationObserver) new MutationObserver(function () { if (dashShown()) setTimeout(askGift, 2500); })
+                .observe(dash, { attributes: true, attributeFilter: ['style'] });
+            setTimeout(askGift, 3000);
+            setInterval(function () { if (dashShown()) askGift(); labels(); }, 15000);   // a different member signed in on this tab
+        }
+        restoreRange();   // before the first chart load (it runs one second after the page is ready)
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })();
+    </script>
+    <!-- ===================== END DD12 ===================== -->
+
+    <!-- ===================== DD15 (B247): notifications open their content (#1) + list rendering relief (#P8). Additive;
+         remove this block (and the two attribute lines marked "DD15" in loadAlerts() / loadHomeAlerts(), plus the head block
+         script#ts-dd15-net) to revert. No existing function body is edited.
+         #1 CLICKABLE NOTIFICATIONS: clicking an alert or notification opens what it is about and does NOT remove it. Only
+            the X removes it (unchanged dismissAlert path: PUT /api/alerts/id/read). Destinations: a message opens the
+            conversation with the sender; a connection invitation opens Connections (requests tab, as the existing link in
+            its text does); professional requests / approvals open Settings, Account; a well-being alert, feed post, circle
+            or connection notice opens that member's profile. A notice with no destination (welcome, group invitation)
+            simply stays. Links inside the text (invite, Review Request) keep their own action. The Home preview rows
+            open the same destinations (they had no click action and still have no remove action).
+            How: a capture-phase click listener reads the new data-ts-* attributes and, for that one click only, tells a
+            thin wrapper around window.dismissAlert to skip; the X (span.alert-dismiss) never sets the flag.
+         #P8 RENDERING: long alert / notification lists use content-visibility:auto (the browser skips layout and paint
+            of rows that are off screen; same idea as the lazy rendering DoorDash applied below the fold), and the X is a
+            larger, clearer tap target now that it is the only way to remove a notification. The longer official
+            store-asset label may wrap the header row up to 1279 px (was 1100 px). -->
+    <style id="ts-dd15-index">
+        #alertsList .alert-item[data-ts-cat], #notificationsList .alert-item[data-ts-cat],
+        #mobileAlertsList .alert-item[data-ts-cat], #mobileNotificationsList .alert-item[data-ts-cat],
+        #homeAlertsList .ts-a26-home-alert[data-ts-cat] { cursor: pointer; }
+        #alertsList .alert-item .alert-dismiss, #notificationsList .alert-item .alert-dismiss,
+        #mobileAlertsList .alert-item .alert-dismiss, #mobileNotificationsList .alert-item .alert-dismiss {
+            opacity: 0.6 !important; cursor: pointer; padding: 4px 10px; line-height: 1; border-radius: 8px;
+            min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center;
+            top: 2px !important; right: 2px !important; left: auto !important; }
+        /* DD16 (F1, MAJOR): Hebrew / Arabic: the X sits at the reading end (left), never stretched across the row. */
+        [dir="rtl"] #alertsList .alert-item .alert-dismiss, [dir="rtl"] #notificationsList .alert-item .alert-dismiss,
+        [dir="rtl"] #mobileAlertsList .alert-item .alert-dismiss, [dir="rtl"] #mobileNotificationsList .alert-item .alert-dismiss {
+            right: auto !important; left: 2px !important; }
+        /* DD16 (F1): room for the larger X (32 px + 2 px offset) so it never covers the title (F18 reserved 30 px). */
+        #alertsList .alert-item[data-ts-cat], #notificationsList .alert-item[data-ts-cat],
+        #mobileAlertsList .alert-item[data-ts-cat], #mobileNotificationsList .alert-item[data-ts-cat] { padding-inline-end: 40px; }
+        #alertsList .alert-item .alert-dismiss:focus-visible, #notificationsList .alert-item .alert-dismiss:focus-visible,
+        #mobileAlertsList .alert-item .alert-dismiss:focus-visible, #mobileNotificationsList .alert-item .alert-dismiss:focus-visible {
+            opacity: 1 !important; outline: 3px solid rgba(90, 122, 147, 0.45); outline-offset: -3px; }   /* DD17 (R2): inside, not clipped */
+        #alertsList .alert-item .alert-dismiss:hover, #notificationsList .alert-item .alert-dismiss:hover,
+        #mobileAlertsList .alert-item .alert-dismiss:hover, #mobileNotificationsList .alert-item .alert-dismiss:hover {
+            opacity: 1 !important; background: rgba(61, 72, 82, 0.08); }
+        #alertsList > .alert-item, #notificationsList > .alert-item,
+        #mobileAlertsList > .alert-item, #mobileNotificationsList > .alert-item {
+            content-visibility: auto; contain-intrinsic-size: auto 72px; }
+        @media (min-width: 1101px) {   /* DD16 (F4): was (max-width: 1279px); wraps only when the row is too wide */
+            .nav-content { flex-wrap: wrap; row-gap: 8px; }
+            .nav-menu { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+        }
+    </style>
+    <script id="ts-dd15-index-script">
+    (function () {
+        'use strict';
+        if (window.__tsDd15Index) return; window.__tsDd15Index = true;
+
+        var LISTS = '#alertsList .alert-item[data-alert-id], #notificationsList .alert-item[data-alert-id], ' +
+                    '#mobileAlertsList .alert-item[data-alert-id], #mobileNotificationsList .alert-item[data-alert-id], ' +
+                    '#homeAlertsList .ts-a26-home-alert[data-ts-cat]';
+        var skipEl = null;   // the one alert element whose dismiss must be skipped for the current click
+
+        function fn(name) { return typeof window[name] === 'function' ? window[name] : null; }
+
+        // Thin wrapper: identical behaviour except for the single click that opened the notification.
+        function wrapDismiss() {
+            var orig = fn('dismissAlert');
+            if (!orig || orig.__tsDd15) return !!orig;
+            var wrapped = function (alertId, element) {
+                if (skipEl && element === skipEl) return Promise.resolve();
+                var res = orig.apply(this, arguments);
+                Promise.resolve(res).then(function () { setTimeout(function () { afterDismiss(alertId, element); }, 360); }, function () {});   // DD16 (F3)
+                return res;
+            };
+            wrapped.__tsDd15 = true;
+            window.dismissAlert = wrapped;
+            return true;
+        }
+
+        // DD16 (F3): after a successful X (the element left the page; dismissAlert removes it after 300 ms), remove the
+        // same notification from the other lists, show the empty text in an emptied notifications list, and recount
+        // the phone badges from every list (loadAlerts counts alerts + notifications; dismissAlert counted alerts only).
+        var ALL_LISTS = ['alertsList', 'notificationsList', 'mobileAlertsList', 'mobileNotificationsList'];
+        function afterDismiss(alertId, element) {
+            try {
+                if (!element || element.isConnected) return;   // failed or still animating: nothing was removed
+                var tr = function (k, f) { try { var v = window.i18n && window.i18n.translate ? window.i18n.translate(k) : ''; return (v && v !== k) ? v : f; } catch (_) { return f; } };
+                var ids = {};
+                ALL_LISTS.forEach(function (id) {
+                    var list = document.getElementById(id); if (!list) return;
+                    var twins = list.querySelectorAll('.alert-item[data-alert-id="' + String(alertId).replace(/[^0-9]/g, '') + '"]');
+                    for (var i = 0; i < twins.length; i++) twins[i].remove();
+                    if (/otification/.test(id) && !list.querySelector('.alert-item') && !list.querySelector('p')) {
+                        var p = document.createElement('p'); p.style.color = 'var(--gray)'; p.setAttribute('data-i18n', 'notifications.no_notifications');
+                        p.textContent = tr('notifications.no_notifications', 'No notifications'); list.appendChild(p);
+                    }
+                    var items = list.querySelectorAll('.alert-item[data-alert-id]');
+                    for (var j = 0; j < items.length; j++) ids[items[j].getAttribute('data-alert-id')] = 1;
+                });
+                var n = Object.keys(ids).length, txt = n > 99 ? '99+' : String(n);
+                var b1 = document.getElementById('mobileAlertsBadge'), b2 = document.getElementById('mobileMoreAlertsBadge');
+                if (b1) { b1.textContent = txt; b1.style.display = n > 0 ? 'block' : 'none'; }
+                if (b2) { b2.textContent = txt; b2.style.display = n > 0 ? 'inline-block' : 'none'; }
+                var mn = document.getElementById('mobileNotificationsList'), mm = document.getElementById('mobileNoNotificationsMessage');
+                if (mn && mm) mm.style.display = mn.querySelector('.alert-item') ? 'none' : 'block';
+            } catch (_) {}
+        }
+
+        // DD16 (F6): the X is now the only way to remove a notification, so it is reachable by keyboard and named for
+        // screen readers (role/tabindex/aria-label set as rows appear; Enter or Space activates it).
+        function labelX(root) {
+            try {
+                var xs = root.querySelectorAll('.alert-item .alert-dismiss:not([role])');
+                var label = (function () { var l = (document.documentElement.getAttribute('lang') || '').slice(0, 2);
+                    return ({ he: 'הסרה', ar: 'إزالة', ru: 'Удалить' })[l] || 'Remove'; })();
+                for (var i = 0; i < xs.length; i++) { xs[i].setAttribute('role', 'button'); xs[i].setAttribute('tabindex', '0'); xs[i].setAttribute('aria-label', label); }
+            } catch (_) {}
+        }
+        document.addEventListener('keydown', function (e) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('alert-dismiss')) {
+                e.preventDefault(); e.target.click();
+            }
+        });
+        function watchLists() {
+            wrapDismiss();   // DD16 (F3): installed up front, so the very first X already gets the list sync
+            ALL_LISTS.forEach(function (id) {
+                var list = document.getElementById(id); if (!list) return;
+                labelX(list);
+                if (window.MutationObserver && !list.__tsDd16) { list.__tsDd16 = true; new MutationObserver(function () { labelX(list); }).observe(list, { childList: true }); }
+            });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchLists); else watchLists();
+        window.addEventListener('load', watchLists);
+        window.addEventListener('languageChanged', function () {   // DD17 (R3): relabel existing X buttons in the new language
+            setTimeout(function () {
+                try { var xs = document.querySelectorAll('.alert-item .alert-dismiss[role]'); for (var i = 0; i < xs.length; i++) xs[i].removeAttribute('role'); } catch (_) {}
+                ALL_LISTS.forEach(function (id) { var l = document.getElementById(id); if (l) labelX(l); });
+            }, 50);
+        });
+
+        function senderName(rawTitle) {
+            var name = '';
+            try { var j = JSON.parse(rawTitle); if (j && j.params && j.params.username) name = String(j.params.username); } catch (_) {}
+            if (!name) {
+                var m = /^New message from (.+)$/.exec(rawTitle) || /^Well-Being Alert for (.+)$/.exec(rawTitle) ||
+                        /^Wellness Alert for (.+)$/.exec(rawTitle);
+                if (m) name = m[1];
+            }
+            return name;
+        }
+
+        function open(item) {
+            var cat = item.getAttribute('data-ts-cat') || '';
+            var type = item.getAttribute('data-ts-type') || '';
+            var src = parseInt(item.getAttribute('data-ts-src') || '', 10);
+            var title = item.getAttribute('data-ts-title') || '';
+            var showView = fn('showView');
+            if (!showView) return;
+            if (cat === 'message' && src > 0) {
+                showView('messages');
+                var sc = fn('startConversation');
+                var nm = senderName(title);   // DD17 (R1): no name -> just the Messages list (loadMessages needs a name)
+                if (sc && nm) setTimeout(function () { sc(src, nm); }, 0);
+                return;
+            }
+            if (type === 'follow_request') {
+                showView('connections');
+                var sct = fn('switchConnectionTab');
+                if (sct) setTimeout(function () { sct('recommendations'); }, 150);
+                return;
+            }
+            if (type.indexOf('professional_') === 0) {
+                showView('settings');
+                var sst = fn('switchSettingsTab');
+                if (sst) setTimeout(function () { sst('account'); }, 150);
+                return;
+            }
+            if (src > 0 && ['trigger', 'feed', 'follow', 'circle', 'notification'].indexOf(cat) !== -1) {
+                var vup = fn('viewUserProfile');
+                if (vup) { vup(src, true); return; }
+            }
+            // No destination (welcome, group invitation, ...): the notification simply stays where it is.
+        }
+
+        document.addEventListener('click', function (e) {
+            try {
+                skipEl = null;   // every click starts clean (the X right after an opening click must still remove)
+                var t = e.target;
+                if (!t || !t.closest) return;
+                var item = t.closest(LISTS);
+                if (!item) return;
+                if (t.closest('.alert-dismiss')) return;   // the X: removes it, exactly as before
+                if (t.closest('a, button')) return;        // links in the text keep their own action
+                if (item.classList.contains('alert-item')) {
+                    if (!wrapDismiss()) return;            // dismissAlert missing: leave the click untouched
+                    skipEl = item;
+                    setTimeout(function () { skipEl = null; }, 0);
+                }
+                setTimeout(function () { try { open(item); } catch (err) { console.error('[DD15] open notification:', err); } }, 0);
+            } catch (err) {
+                skipEl = null;
+            }
+        }, true);
+    })();
+    </script>
+    <!-- ===================== END DD15 ===================== -->
+
+    <!-- ===================== DD18 (B250): "Completed a check-in" trigger, UI and alert text. Additive; remove this block
+         (and the one line marked DD18 in loadTriggersForUser) to revert. Thin wrappers around the existing window
+         functions (the strict-CSP handler bridge looks handlers up by name at click time, so the wrappers are used):
+         showAddTriggerModalForUser adds the choice and its note, toggleNoCheckinFields hides condition / value / days for
+         it, createTriggerForUser sends it (every other choice goes through the original function unchanged).
+         _translateWellnessContent shows the stored English alert in the member's language with a local date. -->
+    <script id="ts-dd18-index-script">
+    (function () {
+        'use strict';
+        if (window.__tsDd18Index) return; window.__tsDd18Index = true;
+        var TXT = {
+            en: {
+                'trigger_parameter_checkin_done': 'Completed a check-in',
+                'trigger_checkin_done_hint': "You'll get an update when this person saves a diary check-in that they share with you (one update per diary day). Their values are not shown.",
+                'alerts.checkin_done_content': '{username} completed a diary check-in ({date}).',
+                'alerts.checkin_done_content_no_date': '{username} completed a diary check-in.'
+            },
+            he: {
+                'trigger_parameter_checkin_done': 'השלים/ה צ׳ק-אין',
+                'trigger_checkin_done_hint': 'תקבלו עדכון כשאדם זה שומר צ׳ק-אין ביומן שהוא משתף איתכם (עדכון אחד לכל יום ביומן). הערכים עצמם לא מוצגים.',
+                'alerts.checkin_done_content': '{username} השלים/ה צ׳ק-אין ביומן ({date}).',
+                'alerts.checkin_done_content_no_date': '{username} השלים/ה צ׳ק-אין ביומן.'
+            },
+            ar: {
+                'trigger_parameter_checkin_done': 'أكمل/ت تسجيلاً في اليوميات',
+                'trigger_checkin_done_hint': 'ستتلقى تحديثًا عندما يحفظ هذا الشخص تسجيلاً في اليوميات يشاركه معك (تحديث واحد لكل يوم في اليوميات). لا تُعرض القيم نفسها.',
+                'alerts.checkin_done_content': 'أكمل/ت {username} تسجيلاً في اليوميات ({date}).',
+                'alerts.checkin_done_content_no_date': 'أكمل/ت {username} تسجيلاً في اليوميات.'
+            },
+            ru: {
+                'trigger_parameter_checkin_done': 'Сделал(а) отметку в дневнике',
+                'trigger_checkin_done_hint': 'Вы получите обновление, когда этот человек сохранит отметку в дневнике, которой делится с вами (одно обновление за день дневника). Сами значения не показываются.',
+                'alerts.checkin_done_content': '{username} сделал(а) отметку в дневнике ({date}).',
+                'alerts.checkin_done_content_no_date': '{username} сделал(а) отметку в дневнике.'
+            }
+        };
+        function extend() {
+            if (!window.i18n || !window.i18n.translations) return;
+            Object.keys(TXT).forEach(function (l) {
+                if (!window.i18n.translations[l]) window.i18n.translations[l] = {};
+                Object.assign(window.i18n.translations[l], TXT[l]);
+            });
+        }
+        extend();
+        document.addEventListener('DOMContentLoaded', extend);
+        window.addEventListener('load', extend);
+
+        function uiLang() {
+            try { return (window.i18n && window.i18n.getCurrentLanguage && window.i18n.getCurrentLanguage()) || 'en'; } catch (_) { return 'en'; }
+        }
+        function tr(key, fallback) {
+            try {
+                var r = (window.i18n && window.i18n.translate) ? window.i18n.translate(key) : null;
+                if (r && r !== key) return r;
+            } catch (_) {}
+            var l = TXT[uiLang()] || TXT.en;
+            return l[key] || TXT.en[key] || fallback;
+        }
+
+        // ---- the Add Trigger window ------------------------------------------------------------------------------------
+        function daysBox() { var d = document.getElementById('triggerDays'); return d ? d.parentNode : null; }
+        function addChoice() {
+            var sel = document.getElementById('triggerParameter');
+            if (!sel || sel.querySelector('option[value="checkin_done"]')) return;
+            var op = document.createElement('option');
+            op.value = 'checkin_done';
+            op.textContent = tr('trigger_parameter_checkin_done', 'Completed a check-in');
+            sel.appendChild(op);
+            var box = daysBox();
+            if (box && box.parentNode && !document.getElementById('tsDd18CheckinHint')) {
+                var p = document.createElement('p');
+                p.id = 'tsDd18CheckinHint';
+                p.style.cssText = 'display:none; font-size:0.8rem; color:#6B7280; margin:16px 0; line-height:1.4;';
+                p.textContent = tr('trigger_checkin_done_hint', '');
+                box.parentNode.insertBefore(p, box.nextSibling);
+            }
+        }
+        function syncChoice() {
+            var sel = document.getElementById('triggerParameter');
+            if (!sel) return;
+            var on = sel.value === 'checkin_done';
+            if (on) ['triggerConditionSection', 'triggerValueSection'].forEach(function (id) {
+                var e = document.getElementById(id); if (e) e.style.display = 'none';
+            });   // switching away: the original toggle has already shown them again
+            var box = daysBox(); if (box) box.style.display = on ? 'none' : '';
+            var hint = document.getElementById('tsDd18CheckinHint'); if (hint) hint.style.display = on ? 'block' : 'none';
+        }
+
+        var origShow = window.showAddTriggerModalForUser;
+        if (typeof origShow === 'function') {
+            window.showAddTriggerModalForUser = function () {
+                var r = origShow.apply(this, arguments);   // builds the window synchronously
+                try { addChoice(); syncChoice(); } catch (e) { console.error('[DD18] trigger choice:', e); }
+                return r;
+            };
+        }
+        var origToggle = window.toggleNoCheckinFields;
+        if (typeof origToggle === 'function') {
+            window.toggleNoCheckinFields = function () {
+                var r = origToggle.apply(this, arguments);
+                try { syncChoice(); } catch (_) {}
+                return r;
+            };
+        }
+        var origCreate = window.createTriggerForUser;
+        if (typeof origCreate === 'function') {
+            window.createTriggerForUser = async function (targetId, targetUsername) {
+                var sel = document.getElementById('triggerParameter');
+                if (!sel || sel.value !== 'checkin_done') return origCreate.apply(this, arguments);
+                try {
+                    var response = await fetch('/api/triggers', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ watched_id: parseInt(targetId, 10), parameter_name: 'checkin_done',
+                                               condition: 'checkin_done', value: 0, consecutive_days: 1 }),
+                        credentials: 'include'
+                    });
+                    if (!response.ok) throw new Error('Failed to create trigger');
+                    showNotification(tr('trigger_created_success', 'Trigger created successfully'), 'success');
+                    var m = document.getElementById('addTriggerModal'); if (m) m.remove();
+                    if (typeof window.loadTriggersForUser === 'function') window.loadTriggersForUser(targetId, targetUsername);
+                } catch (error) {
+                    console.error('[DD18] Error creating trigger:', error);
+                    showNotification(tr('msg.trigger_create_failed', 'Failed to create trigger'), 'error');
+                }
+            };
+        }
+
+        // DD20 (minor): an Add Trigger window that is open while the language changes relabels the new choice and its note.
+        window.addEventListener('languageChanged', function () {
+            setTimeout(function () {
+                try {
+                    var op = document.querySelector('#triggerParameter option[value="checkin_done"]');
+                    if (op) op.textContent = tr('trigger_parameter_checkin_done', 'Completed a check-in');
+                    var h = document.getElementById('tsDd18CheckinHint');
+                    if (h) h.textContent = tr('trigger_checkin_done_hint', '');
+                } catch (_) {}
+            }, 300);
+        });
+
+        // ---- alert text (stored English, shown in the member's language) ------------------------------------------------
+        var MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+        function localDay(txt) {
+            var m = /^([A-Z][a-z]{2}) (\d{1,2})$/.exec(String(txt).trim());
+            var lang = uiLang();
+            if (!m || !(m[1] in MONTHS) || lang === 'en') return String(txt).trim();
+            var now = new Date();
+            var d = new Date(now.getFullYear(), MONTHS[m[1]], parseInt(m[2], 10));
+            if (d.getTime() - now.getTime() > 2 * 86400000) d.setFullYear(d.getFullYear() - 1);
+            try { return d.toLocaleDateString(lang, { month: 'short', day: 'numeric' }); } catch (_) { return String(txt).trim(); }
+        }
+        var origContent = window._translateWellnessContent;
+        window._translateWellnessContent = function (content) {
+            try {
+                if (typeof content === 'string') {
+                    var m = /^(.+?) completed a diary check-in(?: \(([A-Z][a-z]{2} \d{1,2})\))?\.?$/.exec(content);
+                    if (m) {
+                        var tpl = m[2] ? tr('alerts.checkin_done_content', null) : tr('alerts.checkin_done_content_no_date', null);
+                        return tpl ? tpl.replace('{username}', m[1]).replace('{date}', m[2] ? localDay(m[2]) : '') : content;
+                    }
+                }
+            } catch (_) { /* fall through */ }
+            return (typeof origContent === 'function') ? origContent(content) : content;
+        };
+    })();
+    </script>
+    <!-- ===================== END DD18 ===================== -->
 
 </body>
 
