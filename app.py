@@ -1,6 +1,25 @@
 #!/usr/bin/env python
 
 # =====================================================================
+# TheraSocial app.py - Version DD21 / B253
+# DD21: additive; every change is marked "DD21" (grep DD21).
+#   (1) PERSONALIZED INSIGHTS CUT OFF ("From the earl", ProgError.png). Cause: the upgraded insight model
+#       (_C12_AI_INSIGHT_MODEL, default claude-sonnet-5-5) uses adaptive thinking by default, and thinking tokens count
+#       toward max_tokens. The requests sent max_tokens=600 (insights) / 700 (Week at a Glance) and no thinking setting,
+#       sized for the answer only; the thinking used most of that, the answer stopped at the limit
+#       (stop_reason "max_tokens"), and _call_anthropic_api returned the partial text block without checking stop_reason.
+#       The partial text was then cleaned, shown with the AI badge and cached for 6 hours.
+#       Fix (_c12_call_insight_model + _call_anthropic_api): the upgraded model gets max_tokens + 3000 tokens of headroom
+#       for thinking and output_config.effort "low" (retried once without it if a model rejects the field); any reply
+#       that still ends with stop_reason "max_tokens" is discarded (counted as a failure), so the complete fallback
+#       answer or the computed insights are shown instead, never a cut-off one. Env: TS_AI_THINK_HEADROOM,
+#       TS_AI_INSIGHT_EFFORT ("" = do not send effort). Other AI calls are unchanged (they use Haiku 4.5, which does not
+#       think by default; a cut-off reply there is now logged).
+#   (2) MONTHLY E-MAIL REPORT (MonthError.png): POST /api/reports/email takes the same ?period=month as the Excel / PDF
+#       routes: last 30 days, the monthly title / summary labels, and a monthly subject. Without it, nothing changes.
+#       The page's new "Monthly Email Report" button uses the same e-mail prompt, checks and messages (index.html DD21).
+#   _A92_ASSET_VERSION = 'B253' (cache-bust lockstep; every live /static/js ?v B252->B253 in every template).
+# =====================================================================
 # TheraSocial app.py - Version DD20 (DD19 rev 1) / B252
 # DD20 - ROUND RESULT: GREEN ✓ (review of DD19 found only minor functional / aesthetic issues; no major or moderate
 #   defects). Fixes marked "DD20":
@@ -9689,7 +9708,7 @@ def _safe_back_url():
 #      response to this constant, so a page whose tokens were forgotten is still served the new JS.
 #      Step 1 is therefore the one that MUST happen; step 2 keeps the files honest for view-source checks.
 #   Check: GET /api/health -> e2ee.asset_version shows the live value. tools: ts_release_check.py.
-_A92_ASSET_VERSION = 'B252'  # DD20 (DD19 rev 1): B251 -> B252 (app.py / index.html minor DD20 fixes; every page's ?v in lockstep); DD19 (DD18 rev 1): B250 -> B251 (app.py DD19 fixes; index.html DD19 minor fixes; every page's ?v in lockstep); DD18: B249 -> B250 (index.html DD18 blocks; app.py DD18 server block; every page's ?v in lockstep); DD17 (DD16 rev 1): B248 -> B249 (index.html minor DD15-block fixes; app.py #P3 weak ETag; every page's ?v in lockstep); DD16 (DD15 rev 1): B247 -> B248 (index.html DD15-block fixes; app.py #P2 rolling-deploy fix; every page's ?v in lockstep); DD15: B246 -> B247 (index.html DD15 block, i18n.js / collection / parameters terminology; app.py DD15 server block; every page's ?v in lockstep, and DD15 #P1 appends each file's content hash at serve time); DD14 (DD13 rev 1): B245 -> B246 (index.html: he/ar welcome-gift text order; every page's ?v in lockstep); DD13 (DD12 rev 1): B244 -> B245 (index.html DD12-block fixes; app.py insights facts + welcome-gift hardening; every page's ?v in lockstep); DD12: B243 -> B244 (index.html: DD12 block; every page's ?v and every attached JS header in lockstep); DD9 (DD8 rev 1): B242 -> B243 (index.html: DD9 additions in the DD7 block; every page's ?v in lockstep); DD8 (DD7 rev 1): B241 -> B242 (index.html: minor DD7-block fixes; every page's ?v in lockstep); DD7: B240 -> B241 (index.html: DD7 block, section switches, scores, alert wording, phone extras; every page's ?v in lockstep); DD4 (DD3 rev 1): B239 -> B240 (index.html: minor DD2-block fixes; every page's ?v in lockstep); DD3 (DD2 rev 1): B238 -> B239 (index.html: DD2 block fixes, desktop sidebar Back; every page's ?v in lockstep); DD2: B237 -> B238 (index.html: DD2 block for Back navigation, new-messages count, Messages phone fit, phone margins/scrolling; about/support: Back to Last Page uses history.back; circles.html: phone margins; every page's ?v in lockstep); CC15 (CC14 rev 1): B236 -> B237 (index.html CC14 block fixes; every page's ?v in lockstep); CC14: B235 -> B236 (index.html: insights/summary rendering + AI insights loader; every page's ?v in lockstep); CC13 (C12 rev 1): B234 -> B235 (index.html C12 block fixes; every page's ?v in lockstep); C12: B233 -> B234 (index.html: profile points fix + C12 block; parameters/circles: ts-c12-theme; every page's ?v in lockstep); C7 (C6 rev 2): B232 -> B233 (index.html: narrow-phone layout fixes in style#ts-c6-fit; parameters.html: style#ts-c7-diary-fit); C6: B231 -> B232 (index.html: Home layout fit fixes + two one-line JS edits; circles.html fit fix; every page's ?v brought into lockstep); A51 FB rev 2: B230 -> B231 (e2ee.js: keeping the device key after sign-out is now a per-member opt-in set only by ticking the box); A51 FB: B229 -> B230 (e2ee.js: ticked "Don't remind me again" now persists on Create/Unlock too, is no longer cleared by unlocking, and keeps the device key across sign-out); B56 (A55 fix): B228 -> B229 (e2ee.js: "Don't remind me again" shown on every prompt incl. pill/Settings, and a plain "Not now" now persists to localStorage, not just the session); A51 rev 6: B227 -> B228; A51 rev 5: B226 -> B227; A51 rev 4: B225 -> B226; A51 rev 3: B224 -> B225; A51 rev 2: B223 -> B224; A51: B222 -> B223; A32: B221 -> B222; A31: B220 -> B221; Rnd 6: B219 -> B220; F21 rev 5: B218 -> B219; F21 rev 4: B217 -> B218; F21 rev 3: B216 -> B217; F21 rev 2: B215 -> B216; F21: B214 -> B215 (F18 rev 2: B214; F18: B213; F17: B212, F16: B211, F15: B210)
+_A92_ASSET_VERSION = 'B253'  # DD21: B252 -> B253 (insights cut-off fix, monthly e-mail report; every page's ?v in lockstep); DD20 (DD19 rev 1): B251 -> B252 (app.py / index.html minor DD20 fixes; every page's ?v in lockstep); DD19 (DD18 rev 1): B250 -> B251 (app.py DD19 fixes; index.html DD19 minor fixes; every page's ?v in lockstep); DD18: B249 -> B250 (index.html DD18 blocks; app.py DD18 server block; every page's ?v in lockstep); DD17 (DD16 rev 1): B248 -> B249 (index.html minor DD15-block fixes; app.py #P3 weak ETag; every page's ?v in lockstep); DD16 (DD15 rev 1): B247 -> B248 (index.html DD15-block fixes; app.py #P2 rolling-deploy fix; every page's ?v in lockstep); DD15: B246 -> B247 (index.html DD15 block, i18n.js / collection / parameters terminology; app.py DD15 server block; every page's ?v in lockstep, and DD15 #P1 appends each file's content hash at serve time); DD14 (DD13 rev 1): B245 -> B246 (index.html: he/ar welcome-gift text order; every page's ?v in lockstep); DD13 (DD12 rev 1): B244 -> B245 (index.html DD12-block fixes; app.py insights facts + welcome-gift hardening; every page's ?v in lockstep); DD12: B243 -> B244 (index.html: DD12 block; every page's ?v and every attached JS header in lockstep); DD9 (DD8 rev 1): B242 -> B243 (index.html: DD9 additions in the DD7 block; every page's ?v in lockstep); DD8 (DD7 rev 1): B241 -> B242 (index.html: minor DD7-block fixes; every page's ?v in lockstep); DD7: B240 -> B241 (index.html: DD7 block, section switches, scores, alert wording, phone extras; every page's ?v in lockstep); DD4 (DD3 rev 1): B239 -> B240 (index.html: minor DD2-block fixes; every page's ?v in lockstep); DD3 (DD2 rev 1): B238 -> B239 (index.html: DD2 block fixes, desktop sidebar Back; every page's ?v in lockstep); DD2: B237 -> B238 (index.html: DD2 block for Back navigation, new-messages count, Messages phone fit, phone margins/scrolling; about/support: Back to Last Page uses history.back; circles.html: phone margins; every page's ?v in lockstep); CC15 (CC14 rev 1): B236 -> B237 (index.html CC14 block fixes; every page's ?v in lockstep); CC14: B235 -> B236 (index.html: insights/summary rendering + AI insights loader; every page's ?v in lockstep); CC13 (C12 rev 1): B234 -> B235 (index.html C12 block fixes; every page's ?v in lockstep); C12: B233 -> B234 (index.html: profile points fix + C12 block; parameters/circles: ts-c12-theme; every page's ?v in lockstep); C7 (C6 rev 2): B232 -> B233 (index.html: narrow-phone layout fixes in style#ts-c6-fit; parameters.html: style#ts-c7-diary-fit); C6: B231 -> B232 (index.html: Home layout fit fixes + two one-line JS edits; circles.html fit fix; every page's ?v brought into lockstep); A51 FB rev 2: B230 -> B231 (e2ee.js: keeping the device key after sign-out is now a per-member opt-in set only by ticking the box); A51 FB: B229 -> B230 (e2ee.js: ticked "Don't remind me again" now persists on Create/Unlock too, is no longer cleared by unlocking, and keeps the device key across sign-out); B56 (A55 fix): B228 -> B229 (e2ee.js: "Don't remind me again" shown on every prompt incl. pill/Settings, and a plain "Not now" now persists to localStorage, not just the session); A51 rev 6: B227 -> B228; A51 rev 5: B226 -> B227; A51 rev 4: B225 -> B226; A51 rev 3: B224 -> B225; A51 rev 2: B223 -> B224; A51: B222 -> B223; A32: B221 -> B222; A31: B220 -> B221; Rnd 6: B219 -> B220; F21 rev 5: B218 -> B219; F21 rev 4: B217 -> B218; F21 rev 3: B216 -> B217; F21 rev 2: B215 -> B216; F21: B214 -> B215 (F18 rev 2: B214; F18: B213; F17: B212, F16: B211, F15: B210)
 
 
 # =====================================================================
@@ -21561,8 +21580,12 @@ def _c12_call_insight_model(system_prompt, user_prompt, max_tokens, language, t_
     now = time.time()
     use_upgraded = (_C12_AI_INSIGHT_MODEL != _C12_AI_FALLBACK_MODEL) and now >= _C12_AI_BREAKER['until']
     if use_upgraded:
-        txt = _call_anthropic_api(system_prompt, user_prompt, max_tokens=max_tokens, language=language,
-                                  model=_C12_AI_INSIGHT_MODEL, timeout=t_main)
+        # DD21: the upgraded model (default claude-sonnet-5-5) thinks by default and its thinking counts toward max_tokens,
+        # so 600 / 700 tokens could be used up mid-answer ("From the earl"). It gets headroom for that thinking, low effort,
+        # and a cut-off reply is rejected (the complete Haiku answer, or the computed text, is shown instead).
+        txt = _call_anthropic_api(system_prompt, user_prompt, max_tokens=max_tokens + _DD21_THINK_HEADROOM,
+                                  language=language, model=_C12_AI_INSIGHT_MODEL, timeout=t_main,
+                                  effort=_DD21_INSIGHT_EFFORT, require_complete=True)
         if txt:
             _C12_AI_BREAKER['fails'] = 0
             return txt
@@ -21574,7 +21597,12 @@ def _c12_call_insight_model(system_prompt, user_prompt, max_tokens, language, t_
         else:
             logger.warning(f"[AI] C12: {_C12_AI_INSIGHT_MODEL} gave no text; falling back to {_C12_AI_FALLBACK_MODEL}")
     return _call_anthropic_api(system_prompt, user_prompt, max_tokens=max_tokens, language=language,
-                               model=_C12_AI_FALLBACK_MODEL, timeout=t_fallback if use_upgraded else (t_main + t_fallback - 1))
+                               model=_C12_AI_FALLBACK_MODEL, timeout=t_fallback if use_upgraded else (t_main + t_fallback - 1),
+                               require_complete=True)  # DD21: never show a cut-off reply
+
+
+_DD21_THINK_HEADROOM = int(os.environ.get('TS_AI_THINK_HEADROOM', '3000') or 3000)   # DD21: tokens left for hidden thinking
+_DD21_INSIGHT_EFFORT = (os.environ.get('TS_AI_INSIGHT_EFFORT', 'low') or '').strip() or None   # DD21: "" = do not send effort
 
 
 # Small per-worker cache so re-opening Progress does not pay for a new summary when nothing changed.
@@ -21935,33 +21963,48 @@ def _a92_humanize_ai_text(text, language=None):
     return t
 
 
-def _call_anthropic_api(system_prompt, user_prompt, max_tokens=500, language=None, model=None, timeout=None):  # C12: optional model/timeout (defaults unchanged)
+def _call_anthropic_api(system_prompt, user_prompt, max_tokens=500, language=None, model=None, timeout=None,
+                        effort=None, require_complete=False):  # C12: optional model/timeout; DD21: optional effort / require_complete (defaults unchanged)
     """K4: Helper to call Anthropic API. Returns text response or None on failure.
-    Enhanced with detailed logging for diagnosing preview deployment issues."""
+    Enhanced with detailed logging for diagnosing preview deployment issues.
+    DD21: effort -> output_config.effort (retried once without it if the model rejects the field);
+    require_complete -> a reply cut off by max_tokens (stop_reason "max_tokens") is treated as a failure (None)."""
     if not ANTHROPIC_API_KEY:
         logger.warning("[AI] ANTHROPIC_API_KEY is empty or not set — returning fallback")
         return None
     key_preview = ANTHROPIC_API_KEY[:15] + '...' if len(ANTHROPIC_API_KEY) > 15 else '(short key?)'
     logger.info(f"[AI] Calling Anthropic API: max_tokens={max_tokens}, key_starts_with={key_preview}")
     try:
-        resp = http_requests.post(
-            'https://api.anthropic.com/v1/messages',
-            headers={
-                'Content-Type': 'application/json',
-                'x-api-key': ANTHROPIC_API_KEY,
-                'anthropic-version': '2023-06-01'
-            },
-            json={
+        _dd21_body = {
                 'model': model or 'claude-haiku-4-5-20251001',  # C12: weekly summary passes a higher-level model
                 'max_tokens': max_tokens,
                 'system': (system_prompt or '') + (_A92_AI_STYLE_NOTE_RU if language == 'ru' else _A92_AI_STYLE_NOTE),  # A92 house voice
                 'messages': [{'role': 'user', 'content': user_prompt}]
-            },
-            timeout=timeout or 30  # C12
-        )
+            }
+        if effort:
+            _dd21_body['output_config'] = {'effort': effort}   # DD21: less hidden thinking on models that think by default
+        _dd21_headers = {
+                'Content-Type': 'application/json',
+                'x-api-key': ANTHROPIC_API_KEY,
+                'anthropic-version': '2023-06-01'
+            }
+        resp = http_requests.post('https://api.anthropic.com/v1/messages', headers=_dd21_headers, json=_dd21_body,
+                                  timeout=timeout or 30)  # C12
+        if effort and resp.status_code == 400 and ('effort' in resp.text or 'output_config' in resp.text):
+            _dd21_body.pop('output_config', None)   # DD21: this model does not take effort; ask again without it
+            logger.info("[AI] DD21: model rejected output_config.effort; retrying without it")
+            resp = http_requests.post('https://api.anthropic.com/v1/messages', headers=_dd21_headers, json=_dd21_body,
+                                      timeout=timeout or 30)
         logger.info(f"[AI] Anthropic API responded: status={resp.status_code}, bytes={len(resp.content)}")
         if resp.status_code == 200:
             data = resp.json()
+            if data.get('stop_reason') == 'max_tokens':   # DD21: the reply was cut off by the token limit
+                _dd21_u = data.get('usage') or {}
+                logger.warning(f"[AI] DD21: reply cut off by max_tokens={max_tokens} (model={_dd21_body['model']}, "
+                               f"output_tokens={_dd21_u.get('output_tokens')}); "
+                               + ("discarded" if require_complete else "returned as is"))
+                if require_complete:
+                    return None
             for block in data.get('content', []):
                 if block.get('type') == 'text':
                     logger.info(f"[AI] SUCCESS — received {len(block['text'])} chars of AI text")
@@ -23223,6 +23266,15 @@ def _dd12_report_t(t, lang):
 
 def _dd12_report_filename(name):
     return name.replace('weekly_report_', 'monthly_report_', 1) if _dd12_is_monthly() else name
+
+
+# DD21: the e-mail report also takes ?period=month (same 30 days, labels and checks as the monthly Excel / PDF).
+_DD21_MONTH_SUBJECT = {
+    'en': 'Your Monthly Well-Being Report',
+    'he': 'דוח הבריאות החודשי שלך',
+    'ar': 'تقرير صحتك الشهري',
+    'ru': 'Ваш ежемесячный отчет о здоровье',
+}
 # ===================== END DD12 (#3) =====================
 
 
@@ -23843,9 +23895,9 @@ def email_report():
         data = request.get_json() or {}
         lang = data.get('lang', 'en')
         recipient = data.get('email', user.email)
-        t = get_report_translations(lang)
-        
-        week_data, start_date, end_date = get_week_data(user_id)
+        t = _dd12_report_t(get_report_translations(lang), lang)   # DD21: monthly labels with ?period=month (as Excel / PDF)
+
+        week_data, start_date, end_date = get_week_data(user_id, _dd12_report_days())   # DD21: 7 days, or 30 with ?period=month
         summary = calculate_summary(week_data)
         
         week_num = start_date.isocalendar()[1]
@@ -23969,7 +24021,9 @@ def email_report():
             'ar': 'تقرير صحتك الأسبوعي',
             'ru': 'Ваш еженедельный отчет о здоровье'
         }
-        
+        if _dd12_is_monthly():   # DD21: monthly subject
+            subject_translations = _DD21_MONTH_SUBJECT
+
         msg = MIMEMultipart('alternative')
         msg['Subject'] = subject_translations.get(lang, subject_translations['en'])
         msg['From'] = os.environ.get('FROM_EMAIL', 'TheraSocial <onboarding@resend.dev>')
