@@ -1,4 +1,15 @@
 <!DOCTYPE html>
+<!-- TheraSocial Version B253 (DD21) -->
+<!-- B253 (DD21): additive; marked "DD21". (1) Personalized Insights / Week at a Glance cut off mid-sentence: the cause and
+     fix are server-side (see app.py DD21 header: the AI model's hidden thinking used up the token limit and the partial
+     reply was shown). Nothing on this page changed for it. (2) MONTHLY E-MAIL REPORT: a "Monthly Email Report" button
+     beside the monthly Excel / PDF buttons (#tsDd21MonthEmail). It calls the same prepareEmailReport() as "Prepare Email
+     Report" (same address prompt, check, "Sending report..." and success / error messages) with period 'month', which adds
+     ?period=month to POST /api/reports/email (30 days, monthly labels and subject). Two lines changed in
+     prepareEmailReport (marked DD21; called without an argument it behaves exactly as before); the button label follows
+     the page language (script#ts-dd21-index-script).
+     CACHE-BUST: every live JS ?v and every preload link bumped B252 to B253; app.py _A92_ASSET_VERSION = 'B253' (plus
+     the per-file content hash). -->
 <!-- TheraSocial Version B252 (DD20 = DD19 rev 1) -->
 <!-- B252 (DD19 rev 1) - ROUND RESULT: GREEN ✓ (review of DD19 found only minor functional / aesthetic issues; no major or
      moderate defects). Fixes marked "DD20":
@@ -1267,11 +1278,11 @@
     <!-- ===================== DD18 (B250) #P14 #P15 #P16: early fetch + poll back-off, additive. Remove this block to revert.
          The preload URLs are the same as the script tags further down (the server rewrites both ?v values the same way),
          so the browser uses one download for each. The nonce lets them pass the strict CSP. -->
-    <link rel="preload" as="script" href="/static/js/i18n.js?v=B252" nonce="{{ csp_nonce }}">
-    <link rel="preload" as="script" href="/static/js/e2ee.js?v=B252" nonce="{{ csp_nonce }}">
-    <link rel="preload" as="script" href="/static/js/parameters-social.js?v=B252" nonce="{{ csp_nonce }}">
-    <link rel="preload" as="script" href="/static/js/circles-messages.js?v=B252" nonce="{{ csp_nonce }}">
-    <link rel="preload" as="script" href="/static/js/feed-updates.js?v=B252" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/i18n.js?v=B253" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/e2ee.js?v=B253" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/parameters-social.js?v=B253" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/circles-messages.js?v=B253" nonce="{{ csp_nonce }}">
+    <link rel="preload" as="script" href="/static/js/feed-updates.js?v=B253" nonce="{{ csp_nonce }}">
     <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" nonce="{{ csp_nonce }}">
     <script id="ts-dd18-net">
     (function () {
@@ -1346,10 +1357,10 @@
     })();
     </script>
     <!-- ===================== END DD18 head block ===================== -->
-   <script src="/static/js/utilities.js?v=B252"></script>
+   <script src="/static/js/utilities.js?v=B253"></script>
     <!-- External onboarding.js REMOVED - InlineOnboarding (defined in this file) handles all onboarding with proper i18n support -->
-    <script src="/static/js/triggers.js?v=B252"></script>
-    <script src="/static/js/follow-requests.js?v=B252"></script>
+    <script src="/static/js/triggers.js?v=B253"></script>
+    <script src="/static/js/follow-requests.js?v=B253"></script>
 
 
     <style>
@@ -6770,6 +6781,8 @@
                           <div id="tsDd12MonthBtns" style="display: flex; gap: 10px; flex-wrap: wrap;">
                               <button type="button" class="btn ts-dd12-month" data-kind="excel" style="background: var(--primary); color: white;">Monthly Excel Report</button>
                               <button type="button" class="btn ts-dd12-month" data-kind="pdf" style="background: var(--accent); color: white;">Monthly PDF Report</button>
+                              <!-- DD21: monthly e-mail report, same prompt / checks / messages as "Prepare Email Report" (30 days). -->
+                              <button type="button" id="tsDd21MonthEmail" class="btn" style="background: var(--light-warm); color: var(--dark);" onclick="prepareEmailReport('month')">Monthly Email Report</button>
                           </div>
                       </div>
                   </div>
@@ -8815,8 +8828,8 @@
     })();
     </script>
 
-    <script src="/static/js/i18n.js?v=B252"></script>
-    <script src="/static/js/e2ee.js?v=B252"></script>
+    <script src="/static/js/i18n.js?v=B253"></script>
+    <script src="/static/js/e2ee.js?v=B253"></script>
     <!-- Fix10C: Extend i18n translations with new settings/notification keys -->
     <script>
     (function() {
@@ -9296,9 +9309,9 @@
         var currentRecipient = null;
     }
 </script>
-<script src="/static/js/parameters-social.js?v=B252"></script>
-   <script src="/static/js/circles-messages.js?v=B252"></script>
-<script src="/static/js/feed-updates.js?v=B252"></script>
+<script src="/static/js/parameters-social.js?v=B253"></script>
+   <script src="/static/js/circles-messages.js?v=B253"></script>
+<script src="/static/js/feed-updates.js?v=B253"></script>
 <script>
     // API Configuration
     const API_URL = window.location.origin + '/api';
@@ -20497,7 +20510,7 @@ function generatePdfReport() {
     document.body.removeChild(link);
 }
 
-async function prepareEmailReport() {
+async function prepareEmailReport(period) {   // DD21: period 'month' = the 30-day report; no argument = weekly, as before
     const lang = localStorage.getItem('selectedLanguage') || 'en';
     
     // Prompt for email address
@@ -20520,7 +20533,7 @@ async function prepareEmailReport() {
     showNotification(window.i18n ? window.i18n.translate('reports.sending') : 'Sending report...', 'info');
     
     try {
-        const response = await fetch('/api/reports/email', {
+        const response = await fetch('/api/reports/email' + (period === 'month' ? '?period=month' : ''), {   // DD21
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
@@ -28509,6 +28522,27 @@ console.log('✅ V2 features loaded: Connections, Settings, Home enhancements, Q
     })();
     </script>
     <!-- ===================== END DD18 ===================== -->
+
+    <!-- ===================== DD21 (B253): label of the "Monthly Email Report" button in the page language. Additive. ===== -->
+    <script id="ts-dd21-index-script">
+    (function () {
+        'use strict';
+        if (window.__tsDd21Index) return; window.__tsDd21Index = true;
+        var TXT = { en: 'Monthly Email Report', he: 'דוח חודשי לאימייל', ar: 'تقرير شهري بالبريد الإلكتروني', ru: 'Отчёт за месяц для email' };
+        function label() {
+            try {
+                var b = document.getElementById('tsDd21MonthEmail'); if (!b) return;
+                var L = (localStorage.getItem('selectedLanguage') || 'en');
+                b.textContent = TXT[L] || TXT.en;
+            } catch (_) {}
+        }
+        label();
+        document.addEventListener('DOMContentLoaded', label);
+        window.addEventListener('languageChanged', function () { setTimeout(label, 0); });
+        setInterval(label, 15000);   // same cadence as the DD12 monthly labels (a different member / language on this tab)
+    })();
+    </script>
+    <!-- ===================== END DD21 ===================== -->
 
 </body>
 
